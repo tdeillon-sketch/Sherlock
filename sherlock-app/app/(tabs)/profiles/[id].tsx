@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../../constants/theme';
-import { TYPES } from '../../../constants/data';
+import { TYPES, typeColor } from '../../../constants/data';
 import { TYPE_WINGS, getWing } from '../../../constants/wings';
 import { WINGS_EN } from '../../../i18n/wings_en';
 import { TYPES as TYPES_V3 } from '../../../constants/quiz_v3';
@@ -14,6 +14,15 @@ import { deName } from '../../../utils/frenchName';
 import {
   CONTENT_AGE_KEYS, AGE_LABEL_KEYS, contentKeyForAge, contentKeyForBand,
 } from '../../../constants/ageBands';
+import { getLookalikesFor, lookalikeView } from '../../../constants/lookalikes';
+import { withLevelGate } from '../../../components/LockedFeature';
+import GameCaseLink from '../../../components/GameCaseLink';
+
+// "que Léo" / "qu'Emma": the same elision rule as deName, which it reuses.
+function queName(name: string): string {
+  const n = name.trim();
+  return deName(n).startsWith("d'") ? `qu'${n}` : `que ${n}`;
+}
 
 // Who the page is about. Opened from the 9-profile list: 'general' (the
 // original page). From "Ma famille" or a quiz result: the person, so the
@@ -21,7 +30,10 @@ import {
 // keys to support a child) only show for a child.
 type Frame = 'general' | 'self' | 'child' | 'adult';
 
-export default function ProfileDetailScreen() {
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('profiles', ProfileDetailScreen);
+
+function ProfileDetailScreen() {
   const params = useLocalSearchParams<{
     id: string; who?: string; member?: string; wing?: string; band?: string;
   }>();
@@ -114,6 +126,7 @@ export default function ProfileDetailScreen() {
   const displayDisintegrationDesc = isEn && en ? en.disintegrationDesc : type.disintegration.desc;
   const displayFear = isEn && en ? en.fear : type.fear;
   const displayNeed = isEn && en ? en.need : type.need;
+  const displayToHear = isEn && en ? en.toHear : type.toHear;
 
   // ── Headings per person ──
   const topTitle = isSelf ? t('subject.legendSelf')
@@ -122,6 +135,19 @@ export default function ProfileDetailScreen() {
     : frame === 'adult' ? t('subject.legendProche')
     : t('profile.pageTitle');
   const L = (base: string) => t(isSelf ? `profile.${base}Self` : `profile.${base}`);
+
+  // What the child needs to hear (child and general views only): a sentence
+  // said to the child, quoted the way each language quotes speech.
+  const toHearTitle = frame !== 'child' ? t('profileExtras.toHearGeneral')
+    : personName ? t('profileExtras.toHearChild', { name: personName, queName: queName(personName) })
+    : t('profileExtras.toHearChildNoName');
+  const toHearQuote = isEn ? `“${displayToHear}”` : `« ${displayToHear} »`;
+
+  // Look-alike types, this type's motive first.
+  const lookalikes = getLookalikesFor(type.num).map((pair) => ({
+    other: pair.a === type.num ? pair.b : pair.a,
+    view: lookalikeView(pair, locale, type.num),
+  }));
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -289,6 +315,55 @@ export default function ProfileDetailScreen() {
         </View>
       </View>
 
+      {/* Look-alike types, in every view. Still about recognising the type,
+          so it ends that part, before the guidance (age bands, keys) or the
+          adults' note. The profile link opens the other type's general page:
+          a person's data is never carried over to another type. */}
+      {lookalikes.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('profileExtras.lookalike.sectionTitle')}</Text>
+          <Text style={styles.lookalikeIntro}>{t('profileExtras.lookalike.intro')}</Text>
+          {lookalikes.map(({ other, view }) => (
+            <View key={other} style={styles.keyCard}>
+              <View style={styles.lookalikeHeaderRow}>
+                <View
+                  style={[styles.lookalikeDot, { backgroundColor: typeColor(other) }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Text style={styles.lookalikeDotText}>{other}</Text>
+                </View>
+                <Text style={styles.lookalikeHeader}>
+                  {t('profileExtras.lookalike.lookalikeHeader', { n: other })}
+                </Text>
+              </View>
+              <Text style={styles.lookalikeSituation}>{view.situation}</Text>
+              {view.lines.map((line) => (
+                <Text key={line.type} style={styles.lookalikeMotive}>
+                  <Text style={styles.lookalikeMotiveLabel}>
+                    {t('profileExtras.lookalike.typeLabel', { n: line.type })}
+                  </Text>
+                  {' '}{line.motive}
+                </Text>
+              ))}
+              <View style={styles.lookalikeLinks}>
+                <Pressable
+                  onPress={() => router.push(`/profiles/${other}` as never)}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('profileExtras.lookalike.seeOtherProfile', { n: other })}
+                  style={({ pressed }) => [styles.childLink, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={styles.childLinkText}>
+                    {t('profileExtras.lookalike.seeOtherProfile', { n: other })}  →
+                  </Text>
+                </Pressable>
+                {view.caseId ? <GameCaseLink caseId={view.caseId} a={type.num} b={other} /> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
       {isPerson && frame !== 'child' ? (
         /* Adults: the age bands and the keys are written for a child */
         <View style={styles.section}>
@@ -335,6 +410,16 @@ export default function ProfileDetailScreen() {
               </View>
             ))}
           </View>
+
+          {/* What the child needs to hear: the last card of the page */}
+          {displayToHear ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{toHearTitle}</Text>
+              <View style={styles.toHearCard}>
+                <Text style={styles.toHearText}>{toHearQuote}</Text>
+              </View>
+            </View>
+          ) : null}
         </>
       )}
     </ScrollView>
@@ -645,5 +730,49 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.textSoft,
+  },
+
+  // L'indice qui fait la différence (cards use keyCard, links use childLink)
+  lookalikeIntro: {
+    fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft,
+    marginBottom: spacing.md,
+  },
+  lookalikeHeaderRow: {
+    flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm,
+  },
+  lookalikeDot: {
+    width: 28, height: 28, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm,
+  },
+  lookalikeDotText: {
+    fontFamily: fonts.sans, fontSize: 13, fontWeight: '700', color: colors.white,
+  },
+  lookalikeHeader: {
+    flex: 1, fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.text,
+  },
+  lookalikeSituation: {
+    fontFamily: fonts.serifItalic, fontSize: 16, lineHeight: 24, color: colors.text,
+    marginBottom: spacing.xs,
+  },
+  lookalikeMotive: {
+    fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft,
+    marginTop: spacing.xs,
+  },
+  lookalikeMotiveLabel: { fontWeight: '700', color: colors.text },
+  lookalikeLinks: { marginTop: spacing.sm },
+
+  // Ce que l'enfant a besoin d'entendre (a quote, as in the game fiches)
+  toHearCard: {
+    backgroundColor: colors.surface,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+  },
+  toHearText: {
+    fontFamily: fonts.serifItalic,
+    fontSize: 17,
+    lineHeight: 26,
+    color: colors.text,
   },
 });

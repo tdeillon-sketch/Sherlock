@@ -17,6 +17,8 @@ import type { EnneaType } from '../../../constants/quiz_v3';
 import { TYPES_EN } from '../../../i18n/types_en';
 import { useT, getTypeText } from '../../../i18n';
 import { requestSecondOpinion } from '../../../constants/quizIntent';
+import { useUnlocked } from '../../../constants/levels';
+import { withLevelGate, LockedSuffix, lockedA11y } from '../../../components/LockedFeature';
 
 function ProfileCard({ type, name, shortText }: { type: typeof TYPES[0]; name: string; shortText: string }) {
   return (
@@ -38,9 +40,14 @@ function ProfileCard({ type, name, shortText }: { type: typeof TYPES[0]; name: s
   );
 }
 
-export default function ProfilesScreen() {
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('profiles', ProfilesScreen);
+
+function ProfilesScreen() {
   const { width } = useWindowDimensions();
   const { t, locale } = useT();
+  // The family map opens at level 3 (two people typed); greyed before.
+  const mapOpen = useUnlocked('familyMap');
   const numColumns = width >= 900 ? 3 : width >= 550 ? 2 : 1;
   const [family, setFamily] = useState<Family | null>(null);
   const [familyLoaded, setFamilyLoaded] = useState(false);
@@ -135,11 +142,17 @@ export default function ProfilesScreen() {
               );
             })}
           </View>
+          {/* Greyed until level 3: it opens on what opens it. */}
           <Pressable
             onPress={() => router.push('/family-map' as never)}
+            accessibilityRole="button"
+            accessibilityLabel={mapOpen ? undefined : lockedA11y(t, t('familyMap.cta'), 'familyMap')}
             style={({ pressed }) => [styles.familyCta, pressed && { opacity: 0.85 }]}
           >
-            <Text style={styles.familyCtaText}>{t('familyMap.cta')}</Text>
+            <Text style={[styles.familyCtaText, !mapOpen && { color: colors.textDim }]}>
+              {t('familyMap.cta')}
+              {mapOpen ? '' : <LockedSuffix feature="familyMap" />}
+            </Text>
           </Pressable>
         </>
       ) : (

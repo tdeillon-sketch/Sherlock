@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  useWindowDimensions, TextInput, Alert, Animated,
+  useWindowDimensions, TextInput, Alert, Animated, AccessibilityInfo,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
 import { TYPES } from '../../constants/data';
-import { useAdaptiveQuiz } from '../../hooks/useAdaptiveQuiz';
+import { useAdaptiveQuiz, isTwoTracks } from '../../hooks/useAdaptiveQuiz';
 import type { SecondOpinionResult } from '../../hooks/useAdaptiveQuiz';
 import { trackScreen } from '../../constants/firebase';
-import RadarChart from '../../components/RadarChart';
+import SegmentBar from '../../components/SegmentBar';
 import AdaptiveQuestion from '../../components/AdaptiveQuestion';
 import QuizResult from '../../components/QuizResult';
 import ConfidenceBar from '../../components/ConfidenceBar';
@@ -20,8 +20,10 @@ import type { AdaptiveResult } from '../../hooks/useAdaptiveQuiz';
 import { TYPES as TYPES_V3 } from '../../constants/quiz_v3';
 import type { QuizSubject, EnneaType } from '../../constants/quiz_v3';
 import { useT, getTypeText } from '../../i18n';
-import { hapticLight } from '../../utils/haptics';
-import { consumeSecondOpinion } from '../../constants/quizIntent';
+import { hapticLight, hapticSuccess } from '../../utils/haptics';
+import { consumeSecondOpinion, consumeProcheMode, consumeNewTest } from '../../constants/quizIntent';
+import { useLevel, isUnlocked, recordTypedPerson, type Level } from '../../constants/levels';
+import DetectiveRules from '../../components/DetectiveRules';
 import { deName } from '../../utils/frenchName';
 import { requireAccount, openSignIn } from '../../constants/authGate';
 
@@ -55,7 +57,8 @@ export default function QuizScreen() {
     advanceSecondPage, secondCurrentPage, secondPageIndex, secondTotal, secondResult,
   } = useAdaptiveQuiz();
 
-  // "Ma famille" can ask for the second opinion (Profils → Quiz tab).
+  // "Ma famille" can ask for the second opinion (Profils → Quiz tab), and the
+  // family map for the "Un proche" choice (detective rule 3).
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const subjectRef = useRef(subject);
@@ -66,8 +69,25 @@ export default function QuizScreen() {
   const profileSavedFor = useRef<typeof result>(null);
   useFocusEffect(
     useCallback(() => {
-      if (!consumeSecondOpinion()) return;
+      // Read every flag, so that none lingers and fires on a later focus.
+      const wantsSecond = consumeSecondOpinion();
+      const wantsProche = consumeProcheMode();
+      const wantsNew = consumeNewTest();
+      if (!wantsSecond && !wantsProche && !wantsNew) return;
+      // Home "next level" card: the choice of who to test (nothing to do if
+      // it is already on screen).
+      if (wantsNew && !wantsSecond && !wantsProche && phaseRef.current === 'select_subject') return;
       const open = async () => {
+        if (!wantsSecond && !wantsProche) {
+          reset();
+          return;
+        }
+        if (!wantsSecond) {
+          // Fresh start, as if "Un proche" had been tapped on the first screen.
+          reset();
+          goToProcheMode();
+          return;
+        }
         const r = await startSecondOpinionFromSaved();
         if (r === 'none') Alert.alert(t('second.introTitle'), t('second.needSelf'));
         else if (r === 'error') Alert.alert(t('second.introTitle'), t('second.loadError'));
@@ -77,7 +97,7 @@ export default function QuizScreen() {
       // result is saved automatically).
       const p = phaseRef.current;
       const hasUnsaved = p === 'questions' || p === 'save_profile'
-        || p === 'cross_intro' || p === 'cross_result'
+        || p === 'cross_intro' || p === 'cross_result' || p === 'second_questions'
         || (p === 'result' && subjectRef.current !== 'self' && profileSavedFor.current !== resultRef.current);
       if (hasUnsaved) {
         Alert.alert(t('quiz.quitTitle'), t('quiz.quitBody'), [
@@ -87,7 +107,7 @@ export default function QuizScreen() {
       } else {
         open();
       }
-    }, [startSecondOpinionFromSaved, t]),
+    }, [startSecondOpinionFromSaved, reset, goToProcheMode, t]),
   );
 
   // "Terminé" / back from the second opinion: if it was opened from
@@ -138,13 +158,27 @@ export default function QuizScreen() {
     return () => { alive = false; };
   }, [phase, subject]);
 
-  // Gentle reminder without an account: after the 2nd (then the 4th) person
-  // typed, suggest creating an account to keep them. Never a wall.
+  // Each new result counts once (not the combined view of the regard croisé,
+  // nor coming back to the same result):
+  //  - levels: your own test once, whoever else each time; the level it opens
+  //    is announced at the top of that result (and only that one);
+  //  - without an account, a gentle reminder after the 2nd (then the 4th)
+  //    person typed, to keep them. Never a wall.
+  const level = useLevel();
+  const [levelUp, setLevelUp] = useState<{ n: Level; for: NonNullable<typeof result> } | null>(null);
   const [nudgeCount, setNudgeCount] = useState<number | null>(null);
   const countedResultRef = useRef<typeof result>(null);
+  const levelBody = (n: Level) =>
+    (n === 2 ? t('levels.opened2Body') : t('levels.opened3Body', { tab: t('tabs.celebrities') }));
   useEffect(() => {
     if (phase !== 'result' || !result || result.combined || countedResultRef.current === result) return;
     countedResultRef.current = result;
+    const opened = recordTypedPerson(subject === 'self' ? 'self' : 'other');
+    if (opened) {
+      setLevelUp({ n: opened, for: result });
+      hapticSuccess();
+      AccessibilityInfo.announceForAccessibility(`${t('levels.openedTitle', { n: opened })}. ${levelBody(opened)}`);
+    }
     if (!isAnonymousUser()) { setNudgeCount(null); return; }
     AsyncStorage.getItem('nudge:typed')
       .then((v) => {
@@ -153,26 +187,24 @@ export default function QuizScreen() {
         setNudgeCount(n === 2 || n === 4 ? n : null);
       })
       .catch(() => {});
-  }, [phase, result]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, result, subject, t]);
 
-  // ── Entrance animations: fade the radar in, reveal the result card ──
-  const radarAnim = useRef(new Animated.Value(0)).current;
-  // Scroll position of the questions (drives the collapsing radar header).
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const questionsScrollRef = useRef<ScrollView>(null);
+  // ── Entrance animations: fade the segment bar in, reveal the result card ──
+  const barAnim = useRef(new Animated.Value(0)).current;
+  const questionsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // The page must not scroll while the grid point is being dragged.
   const [gridDragging, setGridDragging] = useState(false);
-  // Each new page starts at the top, radar fully open (shows the new shape).
+  // Each new page starts at the top.
   useEffect(() => {
-    scrollY.setValue(0);
     questionsScrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [pageIndex, phase, scrollY]);
+  }, [pageIndex, phase]);
   const resultAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (phase === 'questions') {
-      Animated.timing(radarAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+      Animated.timing(barAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
     }
-  }, [phase, radarAnim]);
+  }, [phase, barAnim]);
   useEffect(() => {
     if (phase === 'result') {
       resultAnim.setValue(0);
@@ -204,6 +236,9 @@ export default function QuizScreen() {
             </Pressable>
           ))}
 
+          {/* Typing someone close opens at level 2 (after a first test):
+              shown greyed before, with what opens it. */}
+          {isUnlocked('proche', level) ? (
           <Pressable
             style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
             onPress={goToProcheMode}
@@ -214,6 +249,20 @@ export default function QuizScreen() {
               <Text style={styles.modeDesc}>{t('subject.procheDesc')}</Text>
             </View>
           </Pressable>
+          ) : (
+          <View
+            style={[styles.modeCard, styles.modeCardLocked]}
+            accessible
+            accessibilityState={{ disabled: true }}
+            accessibilityLabel={`${t('subject.procheTitle')}. ${t('locked.procheHint')}`}
+          >
+            <Text style={[styles.modeEmoji, styles.lockedFade]}>👥</Text>
+            <View style={styles.modeText}>
+              <Text style={[styles.modeTitle, styles.lockedFade]}>{t('subject.procheTitle')}</Text>
+              <Text style={styles.modeDesc}>{t('locked.procheHint')}</Text>
+            </View>
+          </View>
+          )}
 
           {childProfiles.length > 0 && (
             <Pressable style={styles.historyBtn} onPress={goToHistory}>
@@ -440,23 +489,10 @@ export default function QuizScreen() {
         ? t('subject.headerProche')
         : t('subject.headerChild');
 
-  const radarSize = isWide ? 320 : Math.min(width * 0.72, 300);
-  const radarSection = (
-    <Animated.View style={[styles.radarSection, isWide && styles.radarSectionWide, { opacity: radarAnim }]}>
-      <RadarChart scores={radarScores as unknown as Record<number, number>} size={radarSize} />
-      <Text style={styles.radarCaption}>{t('quiz.radarCaption')}</Text>
-      {phase === 'result' && (
-        <View style={styles.legendRow}>
-          <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
-          <Text style={styles.legendText}>
-            {subject === 'self'
-              ? t('subject.legendSelf')
-              : (subject === 'proche-self' || subject === 'proche-obs')
-                ? t('subject.legendProche')
-                : t('subject.legendChild')}
-          </Text>
-        </View>
-      )}
+  // The most likely types take more room as the answers come in (no legend).
+  const barSection = (
+    <Animated.View style={[styles.segmentSection, { opacity: barAnim }]}>
+      <SegmentBar scores={radarScores} />
     </Animated.View>
   );
 
@@ -505,9 +541,13 @@ export default function QuizScreen() {
       <View>
         {/* One child test, written for 10 and over: say so before starting. */}
         {subject === 'enfant' && pageIndex === 0 && (
-          <View style={styles.childNotice}>
-            <Text style={styles.childNoticeText}>{crossBase ? t('cross.notice') : t('quiz.childNotice')}</Text>
-          </View>
+          <>
+            <View style={styles.childNotice}>
+              <Text style={styles.childNoticeText}>{crossBase ? t('cross.notice') : t('quiz.childNotice')}</Text>
+            </View>
+            {/* Folded to one row: the first questions stay in view on a small phone. */}
+            <DetectiveRules collapsible style={styles.rulesCard} />
+          </>
         )}
         <AdaptiveQuestion
           page={currentPage}
@@ -579,19 +619,32 @@ export default function QuizScreen() {
           transform: [{ translateY: resultAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
         }}
       >
+        {/* A level just opened with this result */}
+        {levelUp && levelUp.for === result && (
+          <View style={styles.levelUpCard}>
+            <Text style={styles.levelUpTitle} accessibilityLabel={t('levels.openedTitle', { n: levelUp.n })}>
+              {'🗝️ '}{t('levels.openedTitle', { n: levelUp.n })}
+            </Text>
+            <Text style={styles.levelUpBody}>{levelBody(levelUp.n)}</Text>
+          </View>
+        )}
+
         <QuizResult
           result={adaptedResult}
           mode={legacyMode}
-          onViewProfile={() => {
-            // The profile page adapts to who the result is about.
+          onViewProfile={(type) => {
+            // The profile page adapts to who the result is about. The second
+            // lead of a two-tracks result opens without the top type's wing.
             const who = subject === 'enfant' ? 'child' : subject === 'self' ? 'self' : 'adult';
-            const extra = result.wingType ? `&wing=${result.wingType}` : '';
-            router.push(`/profiles/${result.topType}?who=${who}${extra}` as never);
+            const ty = type ?? result.topType;
+            const extra = ty === result.topType && result.wingType ? `&wing=${result.wingType}` : '';
+            router.push(`/profiles/${ty}?who=${who}${extra}` as never);
           }}
           onSaveProfile={() => requireAccount(goToSaveProfile)}
           onNewChild={restartSameSubject}
           onReset={reset}
           forProche={subject === 'proche-self' || subject === 'proche-obs'}
+          procheMode={subject === 'proche-obs' ? 'obs' : subject === 'proche-self' ? 'self' : undefined}
           raterType={subject === 'enfant' || subject === 'proche-obs' ? raterType : null}
         />
 
@@ -659,72 +712,42 @@ export default function QuizScreen() {
   // ── Layout ──
   if (isWide) {
     return (
-      <View style={styles.wideContainer}>
-        <LinearGradient colors={[colors.bg, colors.bgLight]} style={styles.leftPanel}>
-          {radarSection}
-        </LinearGradient>
-        <View style={styles.rightPanel}>
-          {topBar}
-          {progressBar}
-          <ScrollView
-            style={styles.scrollFlex}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            scrollEnabled={!gridDragging}
-          >
-            {mainContent}
-          </ScrollView>
-        </View>
+      <View style={styles.narrowContainer}>
+        {topBar}
+        {progressBar}
+        {barSection}
+        <ScrollView
+          style={styles.scrollFlex}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={!gridDragging}
+        >
+          {mainContent}
+        </ScrollView>
       </View>
     );
   }
 
-  // Phone, during the questions: the radar stays pinned at the top and
-  // shrinks to half its size as the questions scroll under it.
-  //  - the sticky box is H/2 tall (the collapsed radar); the full radar
-  //    (height H) overflows it at rest, onto a spacer of H/2;
-  //  - scale = 1 → 0.5 over the first H/2 of scroll, so the radar's bottom
-  //    edge always sits exactly on top of the content (no gap, no overlap);
-  //  - native-driven transform/opacity only: no layout work while scrolling.
+  // Phone, during the questions: the segment bar stays pinned at the top.
   if (phase === 'questions') {
-    const H = radarSize + 38;
-    const D = H / 2;
-    const radarScale = scrollY.interpolate({ inputRange: [0, D], outputRange: [1, 0.5], extrapolate: 'clamp' });
-    const captionOpacity = scrollY.interpolate({ inputRange: [0, D / 2], outputRange: [1, 0], extrapolate: 'clamp' });
     return (
       <View style={styles.narrowContainer}>
         {topBar}
         {progressBar}
-        <Animated.ScrollView
-          ref={questionsScrollRef as any}
+        <ScrollView
+          // Its own scroll view (key): the result opens at the top, not at
+          // the scroll position of the last question page.
+          key="questions"
+          ref={questionsScrollRef}
           style={styles.scrollFlex}
           contentContainerStyle={styles.narrowScroll}
           showsVerticalScrollIndicator={false}
           stickyHeaderIndices={[0]}
           scrollEnabled={!gridDragging}
-          scrollEventThrottle={16}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         >
-          <View style={[styles.radarSticky, { height: D }]}>
-            <Animated.View
-              style={[
-                styles.radarCollapsing,
-                { height: H, opacity: radarAnim, transformOrigin: 'top', transform: [{ scale: radarScale }] },
-              ]}
-            >
-              <RadarChart scores={radarScores as unknown as Record<number, number>} size={radarSize} />
-              <Animated.Text
-                style={[styles.radarCaption, { opacity: captionOpacity }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
-              >
-                {t('quiz.radarCaption')}
-              </Animated.Text>
-            </Animated.View>
-          </View>
-          <View style={{ height: D }} />
+          <View style={styles.barSticky}>{barSection}</View>
           <View style={styles.questionArea}>{mainContent}</View>
-        </Animated.ScrollView>
+        </ScrollView>
       </View>
     );
   }
@@ -738,7 +761,7 @@ export default function QuizScreen() {
         contentContainerStyle={styles.narrowScroll}
         showsVerticalScrollIndicator={false}
       >
-        {radarSection}
+        {barSection}
         <View style={styles.questionArea}>{mainContent}</View>
       </ScrollView>
     </View>
@@ -810,8 +833,9 @@ function SaveProfileScreen({
         onChangeText={(tt) => { if (selectedExisting) setAgeStr(''); setName(tt); setSelectedExisting(null); }}
         placeholder={t('saveProfile.namePlaceholder')}
         placeholderTextColor={colors.textMuted}
-        style={styles.saveInput}
+        style={[styles.saveInput, styles.saveInputWithHint]}
       />
+      <Text style={styles.saveHint}>{t('dataNotice.nameHint')}</Text>
       {!isAdult && (
         <TextInput
           value={ageStr}
@@ -953,6 +977,8 @@ function CrossResultScreen({ first, other, combined, onSave, onDone }: {
     const v3 = TYPES_V3[ty as EnneaType];
     return v3 ? getTypeText(v3, 'name', locale) : (TYPES[ty - 1]?.name ?? '');
   };
+  // Hesitant combined view: two leads, as on the result screen that follows.
+  const hesitant = isTwoTracks(combined.insightKind);
   return (
     <ScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
@@ -994,9 +1020,20 @@ function CrossResultScreen({ first, other, combined, onSave, onDone }: {
 
       <View style={styles.crossCombined}>
         <Text style={styles.crossCombinedLabel}>{t('cross.combinedLabel')}</Text>
-        <Text style={styles.crossCombinedValue}>
-          {t('cross.combinedValue', { t: combined.topType, w: combined.wingType, name: nameOf(combined.topType) })}
-        </Text>
+        {hesitant ? (
+          <>
+            <Text style={styles.crossCombinedKicker}>{t('twoTracks.kicker')}</Text>
+            {[combined.topType, combined.secondType].map((ty) => (
+              <Text key={ty} style={styles.crossCombinedValue}>
+                {`${t('result.type')} ${ty} · ${nameOf(ty)}`}
+              </Text>
+            ))}
+          </>
+        ) : (
+          <Text style={styles.crossCombinedValue}>
+            {t('cross.combinedValue', { t: combined.topType, w: combined.wingType, name: nameOf(combined.topType) })}
+          </Text>
+        )}
       </View>
 
       <Pressable onPress={onSave} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}>
@@ -1108,29 +1145,14 @@ const styles = StyleSheet.create({
   },
   historyBtnText: { fontFamily: fonts.sans, fontSize: 13, color: colors.accentText, fontWeight: '600' },
 
-  // Wide layout
-  wideContainer: { flex: 1, flexDirection: 'row', backgroundColor: colors.bg },
-  leftPanel: { width: '42%', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl },
-  rightPanel: { flex: 1, backgroundColor: colors.bg },
-
   // Narrow
   narrowContainer: { flex: 1, backgroundColor: colors.bg },
   narrowScroll: { paddingBottom: spacing.xl },
   questionArea: { paddingHorizontal: spacing.md },
 
-  // Radar
-  radarSection: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.xs },
-  radarSectionWide: { paddingVertical: spacing.xxl },
-  // Collapsing header (phone, questions): opaque so the questions slide under it.
-  radarSticky: { backgroundColor: colors.bg, zIndex: 1 },
-  radarCollapsing: { alignItems: 'center', paddingTop: spacing.md },
-  radarCaption: {
-    fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted,
-    textAlign: 'center', marginTop: spacing.xs,
-  },
-  legendRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
-  legendDot: { width: 8, height: 8, borderRadius: 4, marginRight: spacing.xs },
-  legendText: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
+  // Segment bar (sticky on the phone questions: opaque so they slide under it)
+  segmentSection: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  barSticky: { backgroundColor: colors.bg, zIndex: 1 },
 
   // Top bar
   quizTopBar: {
@@ -1148,6 +1170,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted,
     textAlign: 'center', marginTop: 4, letterSpacing: 0.3,
   },
+  modeCardLocked: { backgroundColor: 'transparent' },
+  lockedFade: { opacity: 0.45 },
+  levelUpCard: {
+    marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: spacing.xs, padding: spacing.md,
+    borderRadius: radius.md, backgroundColor: colors.accentSoft,
+    borderWidth: 1, borderColor: colors.accentMedium,
+  },
+  levelUpTitle: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.accentText },
+  levelUpBody: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 4 },
   nudgeCard: {
     marginHorizontal: spacing.md, marginTop: spacing.md, padding: spacing.md,
     borderRadius: radius.md, backgroundColor: colors.accentSoft,
@@ -1172,12 +1203,14 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase', color: colors.accentText,
   },
   crossCombinedValue: { fontFamily: fonts.serif, fontSize: 20, color: colors.text, marginTop: 4, textAlign: 'center' },
+  crossCombinedKicker: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 4, textAlign: 'center' },
   childNotice: {
     marginHorizontal: spacing.md, marginTop: spacing.sm,
     padding: spacing.md, borderRadius: radius.md,
     backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accentMedium,
   },
   childNoticeText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
+  rulesCard: { marginHorizontal: spacing.md, marginTop: spacing.sm },
   navHint: {
     fontFamily: fonts.sans, fontSize: 12, color: colors.accentText, fontWeight: '600',
     textAlign: 'center', paddingHorizontal: spacing.md, marginBottom: spacing.xs,
@@ -1249,6 +1282,11 @@ const styles = StyleSheet.create({
     padding: spacing.md, backgroundColor: colors.surface,
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
     fontFamily: fonts.sans, fontSize: 14, color: colors.text,
+  },
+  saveInputWithHint: { marginBottom: spacing.xs },
+  saveHint: {
+    fontFamily: fonts.sans, fontSize: 12, lineHeight: 17, color: colors.textMuted,
+    paddingHorizontal: spacing.lg, marginBottom: spacing.md,
   },
 
   saveBtn: {

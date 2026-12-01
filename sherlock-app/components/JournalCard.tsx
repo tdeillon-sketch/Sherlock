@@ -1,11 +1,14 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import { useT } from '../i18n';
 import { auth, isAnonymousUser } from '../constants/firebase';
 import { requireAccount } from '../constants/authGate';
-import { getDailyQuestion, formatRitualDate, isSameQuestion } from '../constants/ritualQuestions';
+import {
+  getDailyQuestion, formatRitualDate, isSameQuestion, findQuestion, type RitualQuestion,
+} from '../constants/ritualQuestions';
 import {
   loadJournal, saveAnswer, syncJournal, todayKey, daysAgo, type RitualEntry,
 } from '../constants/ritualJournal';
@@ -18,10 +21,15 @@ import {
 //  shown so the reader can see how they have moved. Shown in Testez-vous.
 // ═══════════════════════════════════════════════════════════════
 
+// Set once the data note above the answer field has been closed (whole phone).
+const DATA_NOTICE_KEY = 'journal:dataNoticeSeen';
+
 export default function JournalCard() {
   const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
+  // The question text the answer being edited is saved under.
+  const [editQuestion, setEditQuestion] = useState('');
   const [entries, setEntries] = useState<RitualEntry[]>([]);
   const now = new Date();
   const question = getDailyQuestion(now);
@@ -30,6 +38,16 @@ export default function JournalCard() {
 
   const today = todayKey();
   const todayEntry = entries.find((e) => e.date === today) ?? null;
+  // The question an answer of today belongs to. Usually today's question, but
+  // it may have been written for another one (the list before an update, or
+  // another phone not updated yet): the answer always stays with its own
+  // question, shown in the current language when it is still in the list.
+  const askedFor = (entry: RitualEntry | null): { q: RitualQuestion | undefined; text: string } => {
+    if (!entry || isSameQuestion(question, entry.question)) return { q: question, text: questionText };
+    const q = findQuestion(entry.question);
+    return { q, text: q ? (locale === 'en' ? q.en : q.fr) : entry.question };
+  };
+  const shown = askedFor(todayEntry);
   // Most recent earlier answer to this same question (any language or wording).
   const previous = entries.find((e) => e.date !== today && isSameQuestion(question, e.question)) ?? null;
   const previousDays = previous ? daysAgo(previous.date) : 0;
@@ -49,6 +67,21 @@ export default function JournalCard() {
     return () => { alive = false; };
   }, []);
   useFocusEffect(refresh);
+
+  // The data note stays above the answer field until it is closed. null while
+  // the flag is read, so it never flashes for someone who already closed it.
+  const [noticeSeen, setNoticeSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(DATA_NOTICE_KEY)
+      .then((v) => { if (alive) setNoticeSeen(v === '1'); })
+      .catch(() => { if (alive) setNoticeSeen(false); });
+    return () => { alive = false; };
+  }, []);
+  const dismissNotice = () => {
+    setNoticeSeen(true);
+    AsyncStorage.setItem(DATA_NOTICE_KEY, '1').catch(() => {});
+  };
 
   const close = () => { setOpen(false); setNote(''); };
 
@@ -71,6 +104,7 @@ export default function JournalCard() {
       }
     }
     setNote(existing?.answer ?? '');
+    setEditQuestion(askedFor(existing).text);
     setOpen(true);
     } finally {
       opening.current = false;
@@ -82,7 +116,7 @@ export default function JournalCard() {
     if (!uid) return;
     if (note.trim()) {
       try {
-        const saved = await saveAnswer(uid, { question: questionText, answer: note, locale });
+        const saved = await saveAnswer(uid, { question: editQuestion || questionText, answer: note, locale });
         if (saved) setEntries((list) => [saved, ...list.filter((e) => e.date !== saved.date)]);
       } catch {
         return; // keep the text on screen so nothing is lost
@@ -97,7 +131,8 @@ export default function JournalCard() {
         <Text style={styles.eyebrow}>{t('journal.cardEyebrow')} · {dateLabel}</Text>
         <View style={[styles.dot, todayEntry && styles.dotDone]} />
       </View>
-      <Text style={styles.question}>« {questionText} »</Text>
+      {shown.q && <Text style={styles.area}>{t(`journalExtras.area.${shown.q.area}`)}</Text>}
+      <Text style={styles.question}>« {shown.text} »</Text>
 
       {previous && !todayEntry && !open && (
         <View style={styles.previous}>
@@ -112,6 +147,19 @@ export default function JournalCard() {
 
       {open ? (
         <View style={styles.noteWrap}>
+          {noticeSeen === false && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeTitle} accessibilityRole="header">{t('dataNotice.journalTitle')}</Text>
+              <Text style={styles.noticeBody}>{t('dataNotice.journalBody')}</Text>
+              <Pressable
+                onPress={dismissNotice}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.noticeBtn, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={styles.noticeBtnText}>{t('dataNotice.journalDismiss')}</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={styles.noteLabel}>{t('journal.cardNoteTitle')}</Text>
           <TextInput
             value={note}
@@ -195,6 +243,10 @@ const styles = StyleSheet.create({
   },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
   dotDone: { backgroundColor: colors.success },
+  area: {
+    fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.accentText,
+    marginBottom: spacing.xs,
+  },
   question: {
     fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 23,
     color: colors.text,
@@ -235,6 +287,17 @@ const styles = StyleSheet.create({
   editBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   editText: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: colors.accentText },
   noteWrap: { marginTop: spacing.sm },
+  notice: {
+    backgroundColor: colors.bg,
+    borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm,
+    borderLeftWidth: 2, borderLeftColor: colors.accent,
+    paddingTop: spacing.sm, paddingHorizontal: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  noticeTitle: { fontFamily: fonts.sans, fontSize: 12.5, fontWeight: '700', color: colors.text },
+  noticeBody: { fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, color: colors.textSoft, marginTop: 4 },
+  noticeBtn: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  noticeBtnText: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: colors.accentText },
   noteLabel: {
     fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted,
     letterSpacing: 1, textTransform: 'uppercase', fontWeight: '700',

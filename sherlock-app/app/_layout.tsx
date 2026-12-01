@@ -9,8 +9,9 @@ import { LocaleProvider } from '../i18n';
 import {
   onAuthChange, ensureUserDoc, signInAnon, retryPendingAnonMerge, syncUserProfile,
 } from '../constants/firebase';
+import { initLevels, syncLevelFromAccount } from '../constants/levels';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Minimum time the splash screen stays visible at boot, in milliseconds.
 // The splash naturally hides as soon as fonts + auth check are ready (often
@@ -62,7 +63,13 @@ export default function RootLayout() {
       ensureUserDoc(user.uid)
         .then(() => { if (!user.isAnonymous) return syncUserProfile(user); })
         .catch(() => {});
-      retryPendingAnonMerge().catch(() => {});
+      // An account signed in on this phone (new phone, reinstall): what it
+      // already holds opens the matching level (read after a merge retried
+      // here, so it is counted).
+      retryPendingAnonMerge()
+        .catch(() => false)
+        .then((merged) => { if (!user.isAnonymous) return syncLevelFromAccount(user.uid, { force: merged }); })
+        .catch(() => {});
       setNeedsSignIn(false);
       setCheckingAuth(false);
     });
@@ -85,12 +92,19 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, checkingAuth]);
 
-  // First-launch onboarding flag (null = not yet read from storage).
+  // First-launch onboarding flag (null = not yet read from storage). The
+  // level is read at the same time, before any screen shows: an install that
+  // already saw the onboarding predates levels and keeps everything open
+  // (read here, before the onboarding can set its flag).
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
   useEffect(() => {
+    // Unreadable: treated as seen (initLevels never rejects).
     AsyncStorage.getItem('onboarding:done')
-      .then((v) => setOnboardingDone(v === '1'))
-      .catch(() => setOnboardingDone(true));
+      .then((v) => v === '1', () => true)
+      .then(async (done) => {
+        await initLevels(done);
+        setOnboardingDone(done);
+      });
   }, []);
   const completeOnboarding = () => {
     AsyncStorage.setItem('onboarding:done', '1').catch(() => {});
