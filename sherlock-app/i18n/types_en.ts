@@ -20,6 +20,8 @@ export interface TypeContentEn {
   virtueDesc: string;
   identity: string;
   missionLibre: string;
+  // Said by the parent to the child: last card of the child and general views.
+  toHear: string;
   wings: string;
 }
 
@@ -48,6 +50,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'The wisdom to accept what is, to do their best with what they control, and to let go of the rest with deep peace.',
     identity: 'I am the one who does things right.',
     missionLibre: 'The freed Type 1 no longer seeks to correct the world, but to embody serenity. They become an ethical leader: their discernment, freed from judgment, inspires by example rather than by criticism.',
+    toHear: "It's not your job to make the world perfect. Your mistakes are part of who you are. And I love you, mistakes and all.",
     wings: 'Type 9 (the silent dreamer) and Type 2 (the giving helper)',
   },
   2: {
@@ -74,6 +77,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'The courage to recognize one\'s own needs and limits. To love oneself in order to love freely, without expecting return.',
     identity: 'I am the one who loves.',
     missionLibre: 'The freed Type 2 no longer seeks to make themselves indispensable. They become a leader in service to others: their generosity becomes unconditional, and they nourish others\' potential without expecting anything in return.',
+    toHear: "When you say no to something you don't want, you're being honest. And that's actually a way of loving yourself and respecting others.",
     wings: 'Type 1 (the conscientious) and Type 3 (the performer)',
   },
   3: {
@@ -100,6 +104,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'The courage to slow down, peel off the mask, and dare to be seen for who they are, beyond successes and failures. They discover that their value is inherent.',
     identity: 'I am my successes.',
     missionLibre: 'The freed Type 3 no longer performs to be loved. They become an authentic, inspiring leader: their energy serves a meaningful vision, and they motivate others through the courage of their vulnerability.',
+    toHear: "I love you for you, not for your results. I like being with you, even when you fail.",
     wings: 'Type 2 (the helper) and Type 4 (the sensitive)',
   },
   4: {
@@ -126,6 +131,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'The capacity to feel the full range of human emotions, joy as well as sadness, without being swept away. The discovery that nothing essential is missing.',
     identity: 'I am my feelings.',
     missionLibre: 'The freed Type 4 no longer indulges in the feeling of difference. They become a creative, empathic leader: their depth serves beauty and meaning, and they reveal the hidden humanity within imperfection.',
+    toHear: "I see your beauty. I see your depth.",
     wings: 'Type 3 (the ambitious) and Type 5 (the thinker)',
   },
   5: {
@@ -152,6 +158,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'The capacity to engage fully in the world, share their gifts, and feel their emotions, without fearing depletion. The more they give, the more they receive.',
     identity: 'I am what I know.',
     missionLibre: 'The freed Type 5 leaves their ivory tower. They become a wise, visionary leader: their analytical clarity, now generously shared, brings understanding and innovation to the challenges of the world.',
+    toHear: "Needing space doesn't mean you don't need me.",
     wings: 'Type 4 (the sensitive) and Type 6 (the cautious)',
   },
   6: {
@@ -178,6 +185,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'Not the absence of fear, but the capacity to act despite fear. To find one\'s authority and security no longer outside, but within oneself.',
     identity: 'I am the one who doubts (and is loyal).',
     missionLibre: 'The freed Type 6 no longer seeks security outside. They become a courageous, engaged leader: their lucidity becomes strategic foresight, their loyalty an unwavering commitment. They ask the hard questions no one else dares to ask.',
+    toHear: "It's normal to be scared when everything changes. We're your home.",
     wings: 'Type 5 (the thinker) and Type 7 (the optimist)',
   },
   7: {
@@ -204,6 +212,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'Not deprivation, but the capacity to find full satisfaction in the present experience, just as it is. Joy as a state of being, not as stimulation.',
     identity: 'I am someone happy (and free).',
     missionLibre: 'The freed Type 7 no longer flees the shadow. They become a joyful, visionary leader: their optimism is no longer escape but resilient strength, and they couple their vision of possibilities with the discipline to realize them.',
+    toHear: "Yes, it's hard. And let's look for what's beautiful in it.",
     wings: 'Type 6 (the cautious) and Type 8 (the leader)',
   },
   8: {
@@ -230,6 +239,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'Not naivety, but the courage to lay down their armor, open their heart, and rediscover their own tenderness. True strength protects rather than dominates.',
     identity: 'I am strength.',
     missionLibre: 'The freed Type 8 no longer needs to dominate. They become a protective, magnanimous leader: their power creates a safe space where others can grow, and they defend justice rather than imposing their will.',
+    toHear: "You know, the strongest people I know aren't the ones who never fall. They're the ones who dare to say they fell.",
     wings: 'Type 7 (the energetic) and Type 9 (the peacemaker)',
   },
   9: {
@@ -256,6 +266,7 @@ export const TYPES_EN: Record<number, TypeContentEn> = {
     virtueDesc: 'To engage fully in life from one\'s own center, awake to oneself. Their unique contribution matters; true peace comes from engaged presence.',
     identity: 'I am easy to live with.',
     missionLibre: 'The freed Type 9 no longer fades. They become a unifying, awakened leader: their capacity to see all points of view is no longer paralysis but a powerful tool for mediation, and their calm presence soothes conflicts.',
+    toHear: "If you could choose anything at all, what would it be?",
     wings: 'Type 8 (the protector) and Type 1 (the conscientious)',
   },
 };

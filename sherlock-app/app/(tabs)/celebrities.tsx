@@ -4,6 +4,7 @@ import {
   Animated, useWindowDimensions, Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
 import {
   FICHES, TYPE_NAMES, TYPE_COLORS, FUN_FACTS,
@@ -18,6 +19,7 @@ import { trackScreen } from '../../constants/firebase';
 import { useT, type Locale } from '../../i18n';
 import JournalCard from '../../components/JournalCard';
 import { hapticSuccess, hapticError } from '../../utils/haptics';
+import { withLevelGate } from '../../components/LockedFeature';
 
 // ── Locale-aware lookups (field-level fallback) ──
 // In EN, prefer the EN translation; if a field is missing, fall back to FR.
@@ -933,16 +935,30 @@ function RankUpModal({ rank, onClose }: {
 //  EXPORT PRINCIPAL
 // ─────────────────────────────────────────────
 
-export default function CelebritiesScreen() {
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('game', CelebritiesScreen);
+
+function CelebritiesScreen() {
   const { t } = useT();
   useEffect(() => { trackScreen('celebrities').catch(() => {}); }, []);
   const {
     screen, progress, playState, selectedFicheId, loading,
     openCollection, openFiche, goBack,
-    startEntrainement,
+    startEntrainement, openCase,
     revealNextIndice, submitAnswer, submitFauxAmis, confirmAndReveal, nextCase, quitSession,
     rankUp, clearRankUp,
   } = useDossier();
+
+  // Link from a profile ("L'indice qui fait la différence"): the param
+  // `case` (an opaque case id) opens that case in training. It is cleared
+  // once handled, so the case does not reopen on the next visit to the tab
+  // and the same link works again later.
+  const { case: caseParam } = useLocalSearchParams<{ case?: string }>();
+  useEffect(() => {
+    if (!caseParam) return;
+    openCase(String(caseParam));
+    router.setParams({ case: undefined });
+  }, [caseParam, openCase]);
 
   if (loading) {
     return (

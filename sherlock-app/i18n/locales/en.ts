@@ -83,7 +83,7 @@ export const en = {
     s2Title: 'The Enneagram in 30 seconds',
     s2Body: "9 ways of being in the world, 9 ways of loving and reacting. Discovering your child's type means learning their language.",
     s3Title: 'Start with the quiz',
-    s3Body: "A few minutes is enough to reveal a profile: yours or your child's. Everything is free.",
+    s3Body: "A few minutes is enough to reveal a profile: yours or your child's. Everything is free. The app opens in three levels, as you take the tests.",
   },
 
   subject: {
@@ -128,7 +128,9 @@ export const en = {
   familyMap: {
     title: 'Family map',
     cta: '🗺️ See the family map',
-    needTwo: 'Type at least 2 people (you, your partner, your kids) to see the dynamics.',
+    loadError: "Your family couldn't be loaded right now. Check your connection and try again.",
+    retry: 'Try again',
+    needTwo: 'The map shows the people in My Family. To see the dynamics, it needs at least 2: your own test is added on its own, and for your child or someone close, save their profile at the end of their test.',
     centerTitle: "The household's center of gravity",
     gut: 'Gut · instinct, action, anger',
     heart: 'Heart · emotion, image, relating',
@@ -243,7 +245,6 @@ export const en = {
     scaleRight: 'Completely',
     pageN: 'Page {{n}}',
     lastStep: 'Last step',
-    radarCaption: 'The 9 Enneagram types',
     quitTitle: 'Quit the quiz?',
     quitBody: 'Your progress will be lost.',
     quitConfirm: 'Quit',
@@ -259,7 +260,6 @@ export const en = {
     type: 'Type',
     typeProb: 'Likely Type {{n}}',
     confidenceVal: '{{pct}}%',
-    confidence: 'match',
     insightLabel: '💡 Our reading',
     keysLabel: '💡 How to support them',
     keysMore: 'All 3 keys in detail in the full profile ↓',
@@ -561,5 +561,108 @@ export const en = {
     ficheCoreDesire: 'Core desire',
     ficheWhy: 'Why this type?',
     loading: 'Loading…',
+  },
+  // ── 5.0 additions (one namespace per feature) ──────────────
+  twoTracks: {
+    kicker: "Two leads to explore",
+    body: {
+      child: "Before drawing a conclusion, a detective looks for the motive, not just the act. Read both profiles. This week, notice what your child chooses when no one is choosing for them.",
+      self: "Before drawing a conclusion, a detective looks for the motive, not just the act. Read both profiles. This week, notice what you choose when nothing is required of you.",
+      proche: "Before drawing a conclusion, a detective looks for the motive, not just the act. Read both profiles. This week, notice what your loved one chooses when nothing is required of them.",
+    },
+    howTitle: "How to tell them apart",
+    howIntroPair: "Same act, two motives:",
+    howTip1: {
+      child: "When your child does something again and again, look for the fear or desire behind it.",
+      self: "When you catch yourself doing something again and again, look for the fear or desire behind it.",
+      proche: "When your loved one does something again and again, look for the fear or desire behind it.",
+    },
+    howTip2: {
+      child: "On tired or tense days, notice how your child reacts, then read the \"Disintegration\" part of both profiles.",
+      self: "On tired or tense days, notice how you react, then read the \"Disintegration\" part of both profiles.",
+      proche: "On tired or tense days, notice how your loved one reacts, then read the \"Disintegration\" part of both profiles.",
+    },
+    howTip3: {
+      child: "Compare with the other parent's view, or take the quiz again in a few weeks.",
+      childCombined: "Talk over what you each notice day to day, then take the quiz again in a few weeks.",
+      self: "Ask someone who knows you well for their view, or take the quiz again in a few weeks.",
+      proche: "Ask your loved one to read both profiles and say which one fits them better.",
+      procheObs: "Ask your loved one to take the quiz, or to read both profiles and say which one fits them better.",
+    },
+    a11y: "Two leads to explore: Type {{a}}, {{nameA}}, and Type {{b}}, {{nameB}}.",
+    seeProfileN: "See the Type {{n}} profile →",
+    childCaveat: "At this age a profile isn't fixed: it sharpens as your child grows. Leads to understand them better, not a label.",
+    // @twoTracks
+  },
+  detectiveRules: {
+    title: "The detective's three rules",
+    r1: "Keep the type number to yourself and say what you see instead. To your child, for example: \"I can see this is how you work. And that's OK.\"",
+    r2: "A type helps you understand behavior, never excuse it. That goes for your own, too.",
+    r3Rule: "With an adult, let them answer for themselves.",
+    r3How: "In the quiz, choose \"Someone close\", then \"They answer themselves\".",
+    r3Cta: "Let someone close answer →",
+    mapIntro: "This map is for understanding your household, not for putting anyone in a box.",
+    // @detectiveRules
+  },
+  dataNotice: {
+    journalTitle: "Before you write",
+    journalBody: "Your answers stay private: stored on this phone, backed up online with your account, and never shown in the app's admin tool. No need to write down any health information, yours or your family's. You can delete any answer at any time from \"View my answers\".",
+    journalDismiss: "Got it",
+    nameHint: "A first name or a nickname is enough. No last name needed.",
+    // @dataNotice
+  },
+  profileExtras: {
+    lookalike: {
+      sectionTitle: "The clue that tells them apart",
+      intro: "Two types can do the same thing for different reasons. Look for the motive.",
+      lookalikeHeader: "Not to be confused with type {{n}}",
+      typeLabel: "Type {{n}}:",
+      caseLink: "Practice spotting the difference",
+      seeOtherProfile: "See the type {{n}} profile",
+    },
+    toHearChild: "What {{name}} needs to hear",
+    toHearChildNoName: "What your child needs to hear",
+    toHearGeneral: "What a child with this profile needs to hear",
+    lookalikeCaseA11y: "Practice telling types {{a}} and {{b}} apart",
+    // @profileExtras
+  },
+  journalExtras: {
+    area: {
+      vous: "You",
+      enfant: "Your child",
+      couple: "As a couple",
+      enfance: "Your childhood",
+    },
+    filterAll: "All",
+    // @journalExtras
+  },
+
+  // Levels: the app opens in three steps (constants/levels.ts)
+  levels: {
+    kicker: 'Level {{n}} of 3',
+    l1Title: 'Start with a first test',
+    l1Body: 'About yourself or your child: a few minutes are enough. This first test opens level 2, with the nine profiles in detail and Duo.',
+    l2Title: 'Type a second person',
+    l2BodySelf: 'Your child, your partner or someone close. This second test opens level 3: the family map, My journal and the game, to practice recognizing the nine profiles.',
+    l2BodyOther: 'Yourself, another child or someone close. This second test opens level 3: the family map, My journal and the game, to practice recognizing the nine profiles.',
+    cta: 'Take the quiz',
+    free: 'Everything is free. Each level opens as you take the tests.',
+    openedTitle: 'Level {{n}} unlocked',
+    opened2Body: 'The nine profiles in detail and Duo are now open, in the bar below.',
+    opened3Body: 'The game and My journal are waiting for you in the {{tab}} tab.',
+    // @levels
+  },
+
+  // A greyed-out part, opened before its level (components/LockedFeature)
+  locked: {
+    title: 'Opens at level {{n}}',
+    from1to2: 'Take a first test, about yourself or your child: a few minutes are enough.',
+    from1to3: 'Two tests are enough: a first one about yourself or your child, then a second one about someone else.',
+    from2to3Self: 'Type a second person: your child, your partner or someone close.',
+    from2to3Other: 'Type a second person: yourself, another child or someone close.',
+    tabA11y: '{{tab}}, opens at level {{n}}',
+    badge: 'Level {{n}}',
+    procheHint: 'Opens after your first test.',
+    // @locked
   },
 };

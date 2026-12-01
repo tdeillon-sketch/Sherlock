@@ -3,16 +3,10 @@
     "name": "5herlock",
     "slug": "sherlock-app",
     "scheme": "sherlock-app",
-    "version": "4.1.0",
+    "version": "5.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#f05a00"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.thomasdeillon.sherlock",
@@ -36,7 +30,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f05a00"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.thomasdeillon.sherlock"
     },
@@ -46,9 +39,21 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#f05a00",
+          "enableFullScreenImage_legacy": true,
+          "imageWidth": 200
+        }
+      ],
       "expo-web-browser",
       "expo-apple-authentication",
-      "expo-localization"
+      "expo-localization",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {},

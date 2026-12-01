@@ -196,9 +196,10 @@ export async function clearPendingAnonMerges(uid: string): Promise<void> {
 /** Finish any interrupted move (called at launch and after sign-in):
  *  still in the anonymous session → put its document back; signed in to
  *  the target account → merge into it. */
-export async function retryPendingAnonMerge(): Promise<void> {
+export async function retryPendingAnonMerge(): Promise<boolean> {
   const user = auth.currentUser;
-  if (!user) return;
+  if (!user) return false;
+  let merged = false;
   const keys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]))
     .filter((k) => k.startsWith(PENDING_PREFIX));
   for (const key of keys) {
@@ -213,10 +214,14 @@ export async function retryPendingAnonMerge(): Promise<void> {
         await AsyncStorage.removeItem(key);
       } else if (!user.isAnonymous && pending.target === user.uid) {
         await mergeAnonymousData(user.uid, pending.data, pending.anonUid);
+        merged = true;
         await AsyncStorage.removeItem(key);
       }
     } catch {}
   }
+  // True when what was done without an account has just reached this one
+  // (levels: read the account again).
+  return merged;
 }
 
 /** Sign in with an Apple / Google credential. Without an account (anonymous
@@ -695,6 +700,13 @@ export async function listJournalEntriesRemote(uid: string): Promise<RitualEntry
       answer: typeof data.answer === 'string' ? data.answer : '',
     };
   });
+}
+
+/** Whether the journal holds at least one answer (levels: an account that
+ *  already wrote in it keeps it open). Reads one document id at most. */
+export async function hasJournalEntriesRemote(uid: string): Promise<boolean> {
+  const snap = await getDocsFromServer(query(journalEntriesCol(uid), limit(1)));
+  return !snap.empty;
 }
 
 export async function putJournalEntryRemote(uid: string, e: RitualEntry): Promise<void> {

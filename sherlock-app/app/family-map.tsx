@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { withLevelGate } from '../components/LockedFeature';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import { auth, loadFamily, type Family, type FamilyMember } from '../constants/firebase';
 import { getDuoPair, DUO_PARENT_VIEW, DUO_PEERS_VIEW, type PerspectiveView } from '../constants/duo';
@@ -9,6 +10,8 @@ import { DUO_PARENT_VIEW_EN, DUO_PEERS_VIEW_EN } from '../i18n/duo_views_en';
 import { TYPES } from '../constants/data';
 import { useT } from '../i18n';
 import { deName } from '../utils/frenchName';
+import { requestProcheMode, openNewTest } from '../constants/quizIntent';
+import DetectiveRules from '../components/DetectiveRules';
 
 // B — "Carte de famille" : modélise le foyer comme un SYSTÈME (pas une liste).
 // Centre de gravité tête/cœur/ventre + dynamiques deux-à-deux, en réutilisant
@@ -26,22 +29,31 @@ const CENTER_OF: Record<number, Center> = {
 };
 const CENTERS: Center[] = ['gut', 'heart', 'head'];
 
-export default function FamilyMapScreen() {
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('familyMap', FamilyMapContent, { showBack: true });
+
+function FamilyMapContent() {
   const { t, locale } = useT();
   const isEn = locale === 'en';
   const [family, setFamily] = useState<Family | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // Not loaded (offline): say so, rather than "add people" to a family that
+  // may already be saved.
+  const [failed, setFailed] = useState(false);
+  // Read in the callback (not a dependency: a new family would reload it).
+  const familyRef = useRef(family);
+  familyRef.current = family;
 
-  useFocusEffect(
-    useCallback(() => {
-      const uid = auth.currentUser?.uid;
-      if (!uid) { setLoaded(true); return; }
-      loadFamily(uid)
-        .then(setFamily)
-        .catch(() => {})
-        .finally(() => setLoaded(true));
-    }, []),
-  );
+  const load = useCallback(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) { setLoaded(true); return; }
+    loadFamily(uid)
+      .then((f) => { setFamily(f); setFailed(false); })
+      // A family already on screen stays (a refresh on focus failed).
+      .catch(() => { if (!familyRef.current) setFailed(true); })
+      .finally(() => setLoaded(true));
+  }, []);
+  useFocusEffect(load);
 
   const members: FamilyMember[] = family
     ? [...(family.self ? [family.self] : []), ...family.adults, ...family.children]
@@ -95,6 +107,24 @@ function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMemb
 
   if (!loaded) return <View style={styles.container}>{header}</View>;
 
+  if (failed) {
+    return (
+      <View style={styles.container}>
+        {header}
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.empty}>{t('familyMap.loadError')}</Text>
+          <Pressable
+            onPress={() => { setLoaded(false); load(); }}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.emptyCta, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={styles.emptyCtaText}>{t('familyMap.retry')}</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (members.length < 2) {
     return (
       <View style={styles.container}>
@@ -102,8 +132,8 @@ function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMemb
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.empty}>{t('familyMap.needTwo')}</Text>
           <Pressable
-            // dismissTo: back to the existing tabs, on the Quiz tab (no second tab stack)
-            onPress={() => router.dismissTo('/quiz' as never)}
+            // Back to the existing tabs, on the choice of who to test.
+            onPress={() => openNewTest(true)}
             accessibilityRole="button"
             style={({ pressed }) => [styles.emptyCta, pressed && { opacity: 0.85 }]}
           >
@@ -118,6 +148,18 @@ function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMemb
     <View style={styles.container}>
       {header}
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+
+        {/* The detective's rules: a map to understand, not to label. Rule 3
+            leads to the Quiz tab, on the "Un proche" choice. */}
+        <Text style={styles.mapIntro}>{t('detectiveRules.mapIntro')}</Text>
+        <DetectiveRules
+          style={styles.rulesCard}
+          onCtaPress={() => {
+            requestProcheMode();
+            // dismissTo: back to the existing tabs, on the Quiz tab (no second tab stack)
+            router.dismissTo('/quiz' as never);
+          }}
+        />
 
         {/* Center of gravity */}
         <Text style={styles.sectionTitle}>{t('familyMap.centerTitle')}</Text>
@@ -225,6 +267,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.accent, borderRadius: radius.full,
   },
   emptyCtaText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.accentText },
+
+  mapIntro: {
+    fontFamily: fonts.serifItalic, fontSize: 14, lineHeight: 20, color: colors.textSoft,
+    marginBottom: spacing.sm,
+  },
+  rulesCard: { marginBottom: spacing.xl },
 
   sectionTitle: {
     fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: colors.accentText,

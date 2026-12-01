@@ -1,8 +1,9 @@
 import React from 'react';
 import Svg, { Path, Circle, Line, Polyline, G } from 'react-native-svg';
+import type { ColorValue } from 'react-native';
 
 interface TabIconProps {
-  color: string;
+  color: ColorValue;
   size: number;
 }
 
