@@ -1,6 +1,6 @@
 # Politique de confidentialité de 5herlock
 
-**Dernière mise à jour : 30 novembre 2026**
+**Dernière mise à jour : 11 décembre 2026**
 
 ---
 
@@ -186,7 +186,7 @@ Vous choisissez les informations que vous enregistrez sur un enfant : un prénom
 
 ## 10. Modifications de cette politique
 
-Nous pouvons modifier cette politique de confidentialité. En cas de modification substantielle, un message vous en informera au prochain lancement de l'Application.
+Nous pouvons modifier cette politique de confidentialité. En cas de modification substantielle, nous le signalerons sur la page de support de l'Application et dans les notes de version de l'App Store.
 
 La date de dernière mise à jour figure en haut de ce document.
 
