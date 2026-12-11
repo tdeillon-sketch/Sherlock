@@ -131,6 +131,15 @@ function pickSmartCase(
   return null;
 }
 
+// A case by its id (used by links into the game), or null if unknown.
+function findCase(caseId: string): { dossier: Dossier; caseIndex: number } | null {
+  for (const dossier of DOSSIERS) {
+    const caseIndex = dossier.cases.findIndex(c => c.id === caseId);
+    if (caseIndex >= 0) return { dossier, caseIndex };
+  }
+  return null;
+}
+
 // ── Hook ─────────────────────────────────────────────────────
 
 export function useDossier() {
@@ -270,6 +279,26 @@ export function useDossier() {
     if (pick) launchCase('entrainement', pick.dossier, pick.caseIndex, 0, 0);
   }, [progress.completedCases, progress.wrongCases, launchCase]);
 
+  // ── Public: open one given case (link from a profile) ──
+  // The case starts a training session exactly as if training had picked
+  // it: same XP, same mastery tracking, and "next" goes on with the usual
+  // picks. It waits until the tab is focused and the account's progress is
+  // loaded, and it runs after syncUser (registered first), which may reset
+  // the game to the hub when the tab gains focus. An unknown id just shows
+  // the hub.
+  const [pendingCase, setPendingCase] = useState<ReturnType<typeof findCase>>(null);
+  const openCase = useCallback((caseId: string) => {
+    const found = findCase(caseId);
+    if (found) setPendingCase(found);
+    else goHub();
+  }, [goHub]);
+  useFocusEffect(useCallback(() => {
+    if (!pendingCase || loading) return;
+    setPendingCase(null);
+    setSessionPlayedIds([]);
+    launchCase('entrainement', pendingCase.dossier, pendingCase.caseIndex, 0, 0);
+  }, [pendingCase, loading, launchCase]));
+
   // ── Enquête: reveal next indice ──
   const revealNextIndice = useCallback(() => {
     setPlayState(prev => {
@@ -394,7 +423,7 @@ export function useDossier() {
     // Navigation
     openCollection, openFiche, goHub, goBack,
     // Mode
-    startEntrainement,
+    startEntrainement, openCase,
     // Gameplay
     revealNextIndice, submitAnswer, submitFauxAmis, confirmAndReveal, nextCase, quitSession,
     // Helpers

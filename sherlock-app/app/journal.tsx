@@ -3,23 +3,55 @@
 //  backed up online: see constants/ritualJournal.ts).
 // ═══════════════════════════════════════════════════════════════
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { ScrollView, View, Text, Pressable, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
+import { withLevelGate } from '../components/LockedFeature';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import {
   loadJournal, deleteAnswer, syncJournal, formatEntryDay,
   type RitualEntry, type JournalSyncState,
 } from '../constants/ritualJournal';
+import { findQuestion, RITUAL_AREAS, type RitualArea } from '../constants/ritualQuestions';
 import { useT } from '../i18n';
 import { auth, trackScreen } from '../constants/firebase';
+import { hapticSelection } from '../utils/haptics';
 
-export default function JournalScreen() {
+type AreaFilter = RitualArea | 'all';
+
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('journal', JournalContent, { showBack: true });
+
+function JournalContent() {
   const { t, locale } = useT();
   const [entries, setEntries] = useState<RitualEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncState, setSyncState] = useState<JournalSyncState | null>(null);
+  const [filter, setFilter] = useState<AreaFilter>('all');
+
+  // Area of each answer, from the question it was saved with (earlier
+  // wordings included). None when that question is no longer in the list.
+  const areaByDate = useMemo(() => {
+    const map = new Map<string, RitualArea>();
+    for (const e of entries) {
+      const q = findQuestion(e.question);
+      if (q) map.set(e.date, q.area);
+    }
+    return map;
+  }, [entries]);
+  // Chips only for the areas that have answers, and only when there are two or more.
+  const areas = useMemo(() => {
+    const present = new Set(areaByDate.values());
+    return RITUAL_AREAS.filter((a) => present.has(a));
+  }, [areaByDate]);
+  const showFilters = areas.length >= 2;
+  // Back to "all" when the chosen area has no answer left (after a delete).
+  const activeFilter: AreaFilter =
+    showFilters && filter !== 'all' && areas.includes(filter) ? filter : 'all';
+  const shown = activeFilter === 'all'
+    ? entries
+    : entries.filter((e) => areaByDate.get(e.date) === activeFilter);
 
   // Phone copy first, then sync with the account and show the result.
   const refresh = useCallback(async () => {
@@ -85,26 +117,57 @@ export default function JournalScreen() {
           <Text style={styles.emptyDesc}>{t('journal.emptyDesc')}</Text>
         </View>
       ) : (
-        <View style={styles.list}>
-          {entries.map((entry) => (
-            <View key={entry.date} style={styles.entryCard}>
-              <View style={styles.entryHeader}>
-                <Text style={styles.entryDate}>{formatEntryDay(entry.date, locale)}</Text>
-                <Pressable
-                  onPress={() => handleDelete(entry)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('journal.delete')}
-                  style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.6 }]}
-                >
-                  <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-                </Pressable>
-              </View>
-              <Text style={styles.entryQuestion}>« {entry.question} »</Text>
-              <View style={styles.entryDivider} />
-              <Text style={styles.entryAnswer}>{entry.answer}</Text>
+        <>
+          {showFilters && (
+            <View style={styles.filters}>
+              {(['all', ...areas] as AreaFilter[]).map((a) => {
+                const selected = a === activeFilter;
+                return (
+                  <Pressable
+                    key={a}
+                    onPress={() => {
+                      if (selected) return;
+                      hapticSelection();
+                      setFilter(a);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    style={({ pressed }) => [styles.chip, selected && styles.chipActive, pressed && { opacity: 0.85 }]}
+                  >
+                    <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                      {a === 'all' ? t('journalExtras.filterAll') : t(`journalExtras.area.${a}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ))}
-        </View>
+          )}
+          <View style={styles.list}>
+            {shown.map((entry) => {
+              const area = areaByDate.get(entry.date);
+              return (
+                <View key={entry.date} style={styles.entryCard}>
+                  <View style={styles.entryHeader}>
+                    <Text style={styles.entryDate}>{formatEntryDay(entry.date, locale)}</Text>
+                    <Pressable
+                      onPress={() => handleDelete(entry)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('journal.delete')}
+                      style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.6 }]}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                    </Pressable>
+                  </View>
+                  {area && <Text style={styles.entryArea}>{t(`journalExtras.area.${area}`)}</Text>}
+                  <Text style={styles.entryQuestion}>« {entry.question} »</Text>
+                  <View style={styles.entryDivider} />
+                  <Text style={styles.entryAnswer}>{entry.answer}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </>
       )}
     </ScrollView>
   );
@@ -164,6 +227,24 @@ const styles = StyleSheet.create({
     color: colors.textMuted, textAlign: 'center',
   },
 
+  filters: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
+    paddingHorizontal: spacing.md, marginBottom: spacing.md,
+  },
+  chip: {
+    minHeight: 36, justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.accentFill,
+    borderColor: colors.accent,
+  },
+  chipText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  chipTextActive: { color: colors.accentText, fontWeight: '700' },
+
   list: {
     paddingHorizontal: spacing.md,
     gap: spacing.md,
@@ -182,6 +263,10 @@ const styles = StyleSheet.create({
   entryDate: {
     fontFamily: fonts.sans, fontSize: 11,
     color: colors.textMuted, letterSpacing: 0.5, textTransform: 'uppercase', fontWeight: '700',
+  },
+  entryArea: {
+    fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.accentText,
+    marginBottom: spacing.xs,
   },
   entryQuestion: {
     fontFamily: fonts.serifItalic, fontSize: 14, lineHeight: 21,

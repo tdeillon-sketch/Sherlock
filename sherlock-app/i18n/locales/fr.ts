@@ -85,7 +85,7 @@ export const fr = {
     s2Title: "L'Ennéagramme en 30 secondes",
     s2Body: "9 façons d'être au monde, 9 manières d'aimer et de réagir. Découvrir le type de votre enfant, c'est apprendre sa langue.",
     s3Title: 'Commencez par le quiz',
-    s3Body: 'Quelques minutes suffisent pour révéler un profil : le vôtre ou celui de votre enfant. Tout est gratuit.',
+    s3Body: "Quelques minutes suffisent pour révéler un profil : le vôtre ou celui de votre enfant. Tout est gratuit. L'application s'ouvre en trois niveaux, au fil de vos tests.",
   },
 
   // Quiz: subject selection
@@ -131,7 +131,9 @@ export const fr = {
   familyMap: {
     title: 'Carte de famille',
     cta: '🗺️ Voir la carte de famille',
-    needTwo: 'Typez au moins 2 personnes (vous, votre partenaire, vos enfants) pour voir les dynamiques.',
+    loadError: "Impossible de charger votre famille pour le moment. Vérifiez votre connexion et réessayez.",
+    retry: 'Réessayer',
+    needTwo: "La carte montre les personnes de « Ma famille ». Pour voir les dynamiques, il en faut au moins 2 : votre propre test s'y ajoute tout seul, et pour votre enfant ou un proche, sauvegardez son profil à la fin de son test.",
     centerTitle: 'Le centre de gravité du foyer',
     gut: 'Ventre · instinct, action, colère',
     heart: 'Cœur · émotion, image, relation',
@@ -248,7 +250,6 @@ export const fr = {
     scaleRight: 'Tout à fait',
     pageN: 'Page {{n}}',
     lastStep: 'Dernière étape',
-    radarCaption: "Les 9 types de l'Ennéagramme",
     quitTitle: 'Quitter le quiz ?',
     quitBody: 'Votre progression sera perdue.',
     quitConfirm: 'Quitter',
@@ -265,7 +266,6 @@ export const fr = {
     type: 'Type',
     typeProb: 'Probablement Type {{n}}',
     confidenceVal: '{{pct}}%',
-    confidence: 'de correspondance',
     insightLabel: '💡 Notre lecture',
     keysLabel: "💡 Comment l'accompagner",
     keysMore: 'Les 3 clés en détail dans le profil complet ↓',
@@ -570,6 +570,109 @@ export const fr = {
     ficheCoreDesire: 'Désir profond',
     ficheWhy: 'Pourquoi ce type ?',
     loading: 'Chargement…',
+  },
+  // ── 5.0 additions (one namespace per feature) ──────────────
+  twoTracks: {
+    kicker: "Deux pistes à explorer",
+    body: {
+      child: "Avant de conclure, un détective cherche le mobile, pas seulement le geste. Lisez les deux profils, puis observez cette semaine ce que votre enfant choisit quand personne ne choisit à sa place.",
+      self: "Avant de conclure, un détective cherche le mobile, pas seulement le geste. Lisez les deux profils, puis observez cette semaine ce que vous choisissez quand rien ne vous est imposé.",
+      proche: "Avant de conclure, un détective cherche le mobile, pas seulement le geste. Lisez les deux profils, puis observez cette semaine ce que votre proche choisit quand rien ne lui est imposé.",
+    },
+    howTitle: "Comment départager",
+    howIntroPair: "Un même geste, deux mobiles :",
+    howTip1: {
+      child: "Quand un comportement revient souvent chez votre enfant, cherchez la peur ou le désir qui se cache derrière.",
+      self: "Quand un comportement revient souvent chez vous, cherchez la peur ou le désir qui se cache derrière.",
+      proche: "Quand un comportement revient souvent chez votre proche, cherchez la peur ou le désir qui se cache derrière.",
+    },
+    howTip2: {
+      child: "Les jours de fatigue ou de tension, observez les réactions de votre enfant, puis lisez la partie « Désintégration » des deux profils.",
+      self: "Les jours de fatigue ou de tension, observez vos réactions, puis lisez la partie « Désintégration » des deux profils.",
+      proche: "Les jours de fatigue ou de tension, observez les réactions de votre proche, puis lisez la partie « Désintégration » des deux profils.",
+    },
+    howTip3: {
+      child: "Croisez avec le regard de l'autre parent, ou refaites le quiz dans quelques semaines.",
+      childCombined: "Parlez ensemble de ce que vous observez au quotidien, puis refaites le quiz dans quelques semaines.",
+      self: "Demandez le regard d'un proche qui vous connaît bien, ou refaites le quiz dans quelques semaines.",
+      proche: "Proposez à votre proche de lire les deux profils et de dire lequel lui ressemble le plus.",
+      procheObs: "Proposez à votre proche de répondre au quiz, ou de lire les deux profils et de dire lequel lui ressemble le plus.",
+    },
+    a11y: "Deux pistes à explorer : Type {{a}}, {{nameA}}, et Type {{b}}, {{nameB}}.",
+    seeProfileN: "Voir le profil du Type {{n}} →",
+    childCaveat: "Chez l'enfant, le profil n'est pas figé : il se précise en grandissant. Des pistes pour mieux le comprendre, pas une étiquette.",
+    // @twoTracks
+  },
+  detectiveRules: {
+    title: "Trois règles du détective",
+    r1: "Gardez le numéro du type pour vous et dites plutôt ce que vous voyez. À votre enfant, par exemple : « Je vois que tu fonctionnes ainsi. Et c'est o.k. »",
+    r2: "Un type aide à comprendre un comportement, jamais à l'excuser. Cela vaut aussi pour le vôtre.",
+    r3Rule: "Pour un adulte, laissez la personne répondre.",
+    r3How: "Dans le quiz, choisissez « Un proche », puis « C'est mon proche qui répond ».",
+    r3Cta: "Laisser un proche répondre →",
+    mapIntro: "Cette carte sert à comprendre votre foyer, pas à mettre quelqu'un dans une case.",
+    // @detectiveRules
+  },
+  dataNotice: {
+    journalTitle: "Avant d'écrire",
+    journalBody: "Vos réponses restent privées : enregistrées sur ce téléphone, sauvegardées en ligne avec votre compte, et jamais affichées dans l'outil d'administration de l'app. Inutile de noter des informations de santé, les vôtres comme celles de votre famille. Vous pouvez supprimer une réponse à tout moment depuis « Voir mes réponses ».",
+    journalDismiss: "Compris",
+    nameHint: "Un prénom suffit, un surnom aussi. Pas besoin de nom de famille.",
+    // @dataNotice
+  },
+  profileExtras: {
+    lookalike: {
+      sectionTitle: "L'indice qui fait la différence",
+      intro: "Deux types peuvent faire la même chose pour des raisons différentes. Cherchez le mobile.",
+      lookalikeHeader: "À ne pas confondre avec le type {{n}}",
+      typeLabel: "Type {{n}} :",
+      caseLink: "S'entraîner à les distinguer",
+      seeOtherProfile: "Voir le profil du type {{n}}",
+    },
+    toHearChild: "Ce {{queName}} a besoin d'entendre",
+    toHearChildNoName: "Ce que votre enfant a besoin d'entendre",
+    toHearGeneral: "Ce qu'un enfant de ce profil a besoin d'entendre",
+    lookalikeCaseA11y: "S'entraîner à distinguer les types {{a}} et {{b}}",
+    // @profileExtras
+  },
+  journalExtras: {
+    area: {
+      vous: "Vous",
+      enfant: "Votre enfant",
+      couple: "Votre couple",
+      enfance: "Votre enfance",
+    },
+    filterAll: "Tous",
+    // @journalExtras
+  },
+
+  // Levels: the app opens in three steps (constants/levels.ts)
+  levels: {
+    kicker: 'Niveau {{n}} sur 3',
+    l1Title: 'Commencez par un premier test',
+    l1Body: "Sur vous ou sur votre enfant : quelques minutes suffisent. Ce premier test ouvre le niveau 2, avec les neuf profils en détail et le Duo.",
+    l2Title: 'Typez une deuxième personne',
+    l2BodySelf: "Votre enfant, votre conjoint ou un proche. Ce deuxième test ouvre le niveau 3 : la carte de famille, Mon journal et le jeu, pour vous entraîner à reconnaître les neuf profils.",
+    l2BodyOther: "Vous-même, un autre enfant ou un proche. Ce deuxième test ouvre le niveau 3 : la carte de famille, Mon journal et le jeu, pour vous entraîner à reconnaître les neuf profils.",
+    cta: 'Faire le quiz',
+    free: "Tout est gratuit. Chaque niveau s'ouvre au fil de vos tests.",
+    openedTitle: 'Niveau {{n}} ouvert',
+    opened2Body: 'Les neuf profils en détail et le Duo sont maintenant ouverts, dans la barre du bas.',
+    opened3Body: "Le jeu et Mon journal vous attendent dans l'onglet {{tab}}.",
+    // @levels
+  },
+
+  // A greyed-out part, opened before its level (components/LockedFeature)
+  locked: {
+    title: 'S\'ouvre au niveau {{n}}',
+    from1to2: "Faites un premier test, sur vous ou sur votre enfant : quelques minutes suffisent.",
+    from1to3: "Deux tests suffisent : un premier sur vous ou sur votre enfant, puis un second sur une autre personne.",
+    from2to3Self: "Typez une deuxième personne : votre enfant, votre conjoint ou un proche.",
+    from2to3Other: "Typez une deuxième personne : vous-même, un autre enfant ou un proche.",
+    tabA11y: "{{tab}}, s'ouvre au niveau {{n}}",
+    badge: 'Niveau {{n}}',
+    procheHint: "S'ouvre après votre premier test.",
+    // @locked
   },
 };
 

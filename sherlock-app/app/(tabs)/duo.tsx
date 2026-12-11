@@ -14,6 +14,7 @@ import { DuoContext, getDuoPair, DUO_PAIRS_CONTEXT, DUO_PARENT_VIEW, DUO_PEERS_V
 import { DUO_DATA_EN, DUO_PAIRS_CONTEXT_EN } from '../../i18n/duo_en';
 import { DUO_PARENT_VIEW_EN, DUO_PEERS_VIEW_EN } from '../../i18n/duo_views_en';
 import { useT } from '../../i18n';
+import { withLevelGate } from '../../components/LockedFeature';
 
 // ── Type metadata ──────────────────────────────────────────────
 const TYPE_COLORS = [
@@ -259,8 +260,10 @@ const gridStyles = StyleSheet.create({
   },
 });
 
-// ── Main screen ────────────────────────────────────────────────
-export default function DuoScreen() {
+// Opens at its level (constants/levels.ts); before that, what opens it.
+export default withLevelGate('duo', DuoScreen);
+
+function DuoScreen() {
   const { t, locale } = useT();
   const isEn = locale === 'en';
   const TYPE_NAMES = isEn ? TYPE_NAMES_EN : TYPE_NAMES_FR;

@@ -85,6 +85,11 @@ export type Page = LikertPage | BudgetPage | FinalPage | WingPage | GridPage;
 // the UI (QuizResult) can render it in the active language via i18n keys.
 export type InsightKind = 'composite' | 'wingMarked' | 'closeSecond' | 'clear' | 'veryMarked';
 
+/** The result hesitates between two types: shown as "two leads". */
+export function isTwoTracks(kind: InsightKind | undefined): boolean {
+  return kind === 'composite' || kind === 'closeSecond';
+}
+
 export interface AdaptiveResult {
   topType: EnneaType;
   topPercent: number;
@@ -673,10 +678,19 @@ export function useAdaptiveQuiz() {
   // for). As soon as the grid page is left, the radar includes it.
   const radarScores = useMemo(() => {
     if (!ageBand) return EMPTY_SCORES();
-    if (scoresOverride && phase !== 'questions') return scoresOverride as Record<EnneaType, number>;
+    if (scoresOverride && phase !== 'questions') {
+      // The kept regard-croisé view holds shares (0-100), not points: shown
+      // on the scale of one test (a full test is about 12 points).
+      if (result?.combined) {
+        const pts = EMPTY_SCORES();
+        for (let t = 1; t <= 9; t++) pts[t as EnneaType] = (scoresOverride[t as EnneaType] ?? 0) * 0.12;
+        return pts;
+      }
+      return scoresOverride as Record<EnneaType, number>;
+    }
     const onGrid = phase === 'questions' && pages[pageIndex]?.kind === 'grid';
     return onGrid ? recomputeScoresFromPages(pages, ageBand, false) : scores;
-  }, [pages, pageIndex, ageBand, phase, scores, scoresOverride]);
+  }, [pages, pageIndex, ageBand, phase, scores, scoresOverride, result]);
 
   const currentPage = pages[pageIndex] ?? null;
   // Statement pages stop at MAX_PAGES - 1, then the grid and the wing.

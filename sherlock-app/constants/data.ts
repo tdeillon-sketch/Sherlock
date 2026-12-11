@@ -31,6 +31,7 @@ export const TYPES = [
         virtue: { name: "Sérénité", desc: "La sagesse d'accepter ce qui est, de faire de son mieux avec ce qu'il contrôle, et de lâcher prise sur le reste avec une paix profonde." },
         identity: "Je suis celui qui fait bien les choses.",
         missionLibre: "Le 1 libéré ne cherche plus à corriger le monde, mais à incarner la sérénité. Il devient un leader éthique : son discernement, libéré du jugement, inspire par l'exemple plutôt que par la critique.",
+        toHear: "Tu n'es pas responsable de rendre le monde parfait. Tes erreurs font partie de qui tu es. Et je t'aime dans tes erreurs.",
         wings: "Type 9 (le reveur silencieux) et Type 2 (l'aidant donne)"
     },
     {
@@ -64,6 +65,7 @@ export const TYPES = [
         virtue: { name: "Humilité", desc: "Le courage de reconnaître ses propres besoins et limites. S'aimer soi-même pour pouvoir aimer librement, sans attente de retour." },
         identity: "Je suis celui (celle) qui aime.",
         missionLibre: "Le 2 libéré ne cherche plus à se rendre indispensable. Il devient un leader au service des autres : sa générosité devient inconditionnelle, et il sait nourrir le potentiel des autres sans rien attendre en retour.",
+        toHear: "Dire non à quelque chose que tu ne veux pas, c'est être honnête. Et c'est en fait une façon de t'aimer toi-même et de respecter les autres.",
         wings: "Type 1 (le consciencieux) et Type 3 (le performeur)"
     },
     {
@@ -97,6 +99,7 @@ export const TYPES = [
         virtue: { name: "Véracité (Authenticité)", desc: "Le courage de ralentir, de décoller le masque et d'oser être vu pour qui il est, au-delà des succès et des échecs. Il découvre que sa valeur est inhérente." },
         identity: "Je suis mes succès.",
         missionLibre: "Le 3 libéré ne performe plus pour être aimé. Il devient un leader authentique et inspirant : son énergie sert une vision qui a du sens, et il motive les autres par le courage de sa vulnérabilité.",
+        toHear: "Je t'aime, toi, pas tes résultats. Je suis bien avec toi, même quand tu échoues.",
         wings: "Type 2 (l'aide) et Type 4 (le sensible)"
     },
     {
@@ -130,6 +133,7 @@ export const TYPES = [
         virtue: { name: "Équanimité", desc: "La capacité de ressentir toute la gamme des émotions humaines, joie comme tristesse, sans se laisser emporter. La découverte que rien d'essentiel ne lui manque." },
         identity: "Je suis mes sentiments.",
         missionLibre: "Le 4 libéré ne se complaît plus dans le sentiment de différence. Il devient un leader créatif et empathique : sa profondeur se met au service de la beauté et du sens, et il révèle l'humanité cachée dans l'imperfection.",
+        toHear: "Je vois ta beauté. Je vois ta profondeur.",
         wings: "Type 3 (l'ambitieux) et Type 5 (le penseur)"
     },
     {
@@ -163,6 +167,7 @@ export const TYPES = [
         virtue: { name: "Non-attachement (Sagesse engagée)", desc: "La capacité de s'engager pleinement dans le monde, de partager ses dons et de ressentir ses émotions, sans craindre d'être vidé. Plus il donne, plus il reçoit." },
         identity: "Je suis ce que je sais.",
         missionLibre: "Le 5 libéré quitte sa tour d'ivoire. Il devient un leader sage et visionnaire : sa clarté d'analyse, désormais partagée généreusement, apporte de la compréhension et de l'innovation face aux défis du monde.",
+        toHear: "Ton besoin d'espace ne signifie pas que tu n'as pas besoin de moi.",
         wings: "Type 4 (le sensible) et Type 6 (le prudent)"
     },
     {
@@ -196,6 +201,7 @@ export const TYPES = [
         virtue: { name: "Courage (Foi)", desc: "Non pas l'absence de peur, mais la capacité d'agir malgré la peur. Trouver son autorité et sa sécurité non plus à l'extérieur, mais en soi-même." },
         identity: "Je suis celui qui doute (et qui est loyal).",
         missionLibre: "Le 6 libéré ne cherche plus la sécurité dehors. Il devient un leader courageux et engagé : sa lucidité devient prévoyance stratégique, sa loyauté un engagement indéfectible. Il pose les questions difficiles que personne n'ose poser.",
+        toHear: "C'est normal d'avoir peur quand tout change. Ton chez-toi, c'est nous.",
         wings: "Type 5 (le penseur) et Type 7 (l'optimiste)"
     },
     {
@@ -229,6 +235,7 @@ export const TYPES = [
         virtue: { name: "Sobriété (Joie pleine)", desc: "Non pas la privation, mais la capacité de trouver une satisfaction entière dans l'expérience présente, telle qu'elle est. La joie comme état d'être, pas comme stimulation." },
         identity: "Je suis quelqu'un d'heureux (et de libre).",
         missionLibre: "Le 7 libéré ne fuit plus l'ombre. Il devient un leader joyeux et visionnaire : son optimisme n'est plus une fuite mais une force résiliente, et il couple sa vision des possibilités à la discipline pour les réaliser.",
+        toHear: "Oui, c'est dur. Et regardons ce qu'il y a de beau dans ce dur.",
         wings: "Type 6 (le prudent) et Type 8 (le leader)"
     },
     {
@@ -262,6 +269,7 @@ export const TYPES = [
         virtue: { name: "Innocence (Force protectrice)", desc: "Non pas la naïveté, mais le courage de déposer son armure, d'ouvrir son cœur et de redécouvrir sa propre tendresse. La vraie force protège plutôt qu'elle ne domine." },
         identity: "Je suis la force.",
         missionLibre: "Le 8 libéré n'a plus besoin de dominer. Il devient un leader protecteur et magnanime : sa puissance crée un espace sûr où les autres peuvent grandir, et il défend la justice plutôt que d'imposer sa volonté.",
+        toHear: "Tu sais, les gens les plus forts que je connais ne sont pas ceux qui ne tombent jamais. Ce sont ceux qui osent dire qu'ils sont tombés.",
         wings: "Type 7 (l'energique) et Type 9 (le pacifique)"
     },
     {
@@ -295,6 +303,7 @@ export const TYPES = [
         virtue: { name: "Action juste (Amour saint)", desc: "S'engager pleinement dans la vie depuis son propre centre, en étant éveillé à soi-même. Sa contribution unique compte ; la vraie paix vient de la présence engagée." },
         identity: "Je suis facile à vivre.",
         missionLibre: "Le 9 libéré ne s'efface plus. Il devient un leader unificateur et éveillé : sa capacité à voir tous les points de vue n'est plus une paralysie mais un outil puissant de médiation, et sa présence calme apaise les conflits.",
+        toHear: "Si tu pouvais choisir n'importe quoi, ce serait quoi ?",
         wings: "Type 8 (le protecteur) et Type 1 (le consciencieux)"
     }
 ];
@@ -303,3 +312,8 @@ export const TYPES = [
 // quiz question banks (QUIZ_ENFANT/ADO/ADULTE, DISAMBIG_POOL) and their
 // interfaces were removed; the live quiz uses constants/quiz_v3.ts.
 export type QuizMode = 'enfant' | 'ado' | 'adulte';
+
+/** A type's colour (one source for every screen). */
+export function typeColor(typeNum: number): string {
+  return TYPES[typeNum - 1]?.color ?? '#c0713a';
+}

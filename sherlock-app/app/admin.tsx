@@ -9,6 +9,8 @@ import {
   Alert, Share, RefreshControl, TextInput,
 } from 'react-native';
 import { router } from 'expo-router';
+import { getLevel, resetLevels } from '../constants/levels';
+import { requestNewTest } from '../constants/quizIntent';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import {
@@ -169,8 +171,8 @@ export default function AdminScreen() {
     { key: 'home',        emoji: '🏠', label: 'Accueil' },
     { key: 'quiz',        emoji: '🕐', label: 'Quiz' },
     { key: 'profiles',    emoji: '👥', label: 'Profils' },
-    { key: 'celebrities', emoji: '🔎', label: 'Testez-vous' },
     { key: 'duo',         emoji: '◎',  label: 'Duo' },
+    { key: 'celebrities', emoji: '🔎', label: 'Testez-vous' },
     { key: 'journal',     emoji: '📓', label: 'Journal' },
     { key: 'account',     emoji: '👤', label: 'Compte' },
   ];
@@ -323,6 +325,27 @@ export default function AdminScreen() {
           )}
         </Pressable>
       </View>
+
+      {/* Levels: test the progressive opening again on this phone */}
+      <Pressable
+        onPress={() => Alert.alert(
+          'Revenir au niveau 1',
+          `Niveau actuel sur ce téléphone : ${getLevel()}. Les onglets Profils, Duo et Testez-vous seront grisés jusqu'aux prochains tests, ou jusqu'à une nouvelle connexion à un compte. Vos données ne changent pas.`,
+          [
+            { text: 'Annuler', style: 'cancel' },
+            { text: 'Revenir au niveau 1', onPress: () => {
+              const u = auth.currentUser;
+              resetLevels(u && !u.isAnonymous ? u.uid : undefined);
+              requestNewTest();
+              router.back();
+            } },
+          ],
+        )}
+        style={({ pressed }) => [styles.levelReset, pressed && { opacity: 0.6 }]}
+      >
+        <Ionicons name="refresh-circle-outline" size={18} color={colors.textMuted} />
+        <Text style={styles.levelResetText}>Tester les niveaux : revenir au niveau 1</Text>
+      </Pressable>
 
       {/* Tabs */}
       <View style={styles.tabs}>
@@ -990,6 +1013,11 @@ const styles = StyleSheet.create({
     width: 30, height: 30, alignItems: 'center', justifyContent: 'center',
   },
 
+  levelReset: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    alignSelf: 'flex-start', paddingVertical: 8, marginHorizontal: spacing.md, marginBottom: spacing.sm,
+  },
+  levelResetText: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textMuted, textDecorationLine: 'underline' },
   tabs: {
     flexDirection: 'row',
     paddingHorizontal: spacing.md,
