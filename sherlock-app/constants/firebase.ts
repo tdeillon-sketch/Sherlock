@@ -29,6 +29,7 @@ import {
   writeBatch,
   arrayUnion,
   runTransaction,
+  waitForPendingWrites,
 } from 'firebase/firestore';
 import type { RitualEntry } from './ritualJournal';
 
@@ -532,7 +533,16 @@ export interface Badge {
 // ── Firestore helpers ──
 const userDocRef = (uid: string) => doc(db, 'users', uid);
 
+/** Our own writes first: read while one is on its way (trackScreen, on every
+ *  screen), the document can come back as it was before the last transaction,
+ *  without what was just saved. Never waits more than 1.5 s (offline). */
+async function ownWritesSent(): Promise<void> {
+  await null; // the write may be started by the same screen, right after this read
+  await Promise.race([waitForPendingWrites(db).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+}
+
 export async function getUserData(uid: string): Promise<UserData | null> {
+  await ownWritesSent();
   const snap = await getDoc(userDocRef(uid));
   return snap.exists() ? (snap.data() as UserData) : null;
 }
