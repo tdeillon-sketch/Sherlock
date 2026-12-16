@@ -104,6 +104,8 @@ export interface AdaptiveResult {
   allScores: { type: EnneaType; score: number; percent: number }[];
   /** true when the result combines two parents' views ("regard croisé") */
   combined?: boolean;
+  /** Sentences shown during the test (the optional steps avoid them) */
+  shownIds?: string[];
 }
 
 /** "Regard croisé": average the two parents' profiles (each normalised to
@@ -154,6 +156,7 @@ export function combineResults(a: AdaptiveResult, b: AdaptiveResult): AdaptiveRe
     insightKind,
     allScores,
     combined: true,
+    shownIds: [...(a.shownIds ?? []), ...(b.shownIds ?? [])],
   };
 }
 
@@ -621,6 +624,7 @@ function computeResult(scores: Record<EnneaType, number>, pages: Page[], ageBand
     confidence: c.pct,
     insightKind,
     allScores,
+    shownIds: pages.flatMap(p => p.stmtIds),
   };
 }
 
@@ -1047,9 +1051,11 @@ export function useAdaptiveQuiz() {
     childName: string,
     age?: number,
     existingProfileId?: string,
-  ) => {
+    /** Optional steps already taken on this result (constants/deepen.ts) */
+    steps?: { instincts?: string[]; triptych?: number[] },
+  ): Promise<string | null> => {
     const uid = auth.currentUser?.uid;
-    if (!uid || !subject || !result) return;
+    if (!uid || !subject || !result) return null;
     const entry: ChildProfileEntry = {
       date: new Date().toISOString(),
       mode: subject === 'enfant' ? (ageBand ?? 'enfant') : 'adulte',
@@ -1061,6 +1067,7 @@ export function useAdaptiveQuiz() {
       wingCertainty: result.wingCertainty,
       scores: scoresOverride ?? scores,
       ...(result.combined ? { raters: 2 } : {}),
+      ...(steps ?? {}),
     };
     const newProfile: ChildProfile = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -1095,6 +1102,8 @@ export function useAdaptiveQuiz() {
       return current.some(p => p.id === newProfile.id) ? current : [...current, newProfile];
     }).catch((e) => { reload(); throw e; });
     setChildProfiles(updated);
+    // Its date identifies the entry (optional steps may be added to it later).
+    return entry.date;
   }, [subject, ageBand, result, scores, scoresOverride]);
 
   // Delete a saved child profile (from the history screen).

@@ -19,6 +19,8 @@ import { useT, getTypeText } from '../../../i18n';
 import { requestSecondOpinion } from '../../../constants/quizIntent';
 import { useUnlocked } from '../../../constants/levels';
 import { withLevelGate, LockedSuffix, lockedA11y } from '../../../components/LockedFeature';
+import { instinctName } from '../../../constants/instincts';
+import { DeeperLink } from '../../../components/SheetParts';
 
 function ProfileCard({ type, name, shortText }: { type: typeof TYPES[0]; name: string; shortText: string }) {
   return (
@@ -113,6 +115,14 @@ function ProfilesScreen() {
                     <Text style={styles.familyType}>
                       {t('result.type')} {typeNum}{m.wingType ? `w${m.wingType}` : ''} · {typeName}
                     </Text>
+                    {(m.instinct || m.triptych) && (
+                      <Text style={styles.familyType}>
+                        {[
+                          m.instinct ? instinctName(m.instinct, locale) : null,
+                          m.triptych ? `${t('deepen.triptych.kicker')} ${m.triptych.join('-')}` : null,
+                        ].filter(Boolean).join(' · ')}
+                      </Text>
+                    )}
                     {m.kind === 'adult' && (
                       <Text style={styles.familyType}>👥 {t('subject.procheTitle')}</Text>
                     )}
@@ -187,6 +197,21 @@ function ProfilesScreen() {
             <Text style={[styles.sectionLabel, styles.allTypesLabel]}>{t('profilesList.allTypes')}</Text>
           </View>
         }
+        ListFooterComponent={
+          <View style={styles.deeper}>
+            <Text style={styles.sectionLabel}>{t('deepen.cardTitle')}</Text>
+            <DeeperLink
+              title={t('deepen.instinct.title')}
+              value={t('deepen.instinct.browseAll')}
+              onPress={() => router.push('/instincts' as never)}
+            />
+            <DeeperLink
+              title={t('deepen.triptych.title')}
+              value={t('deepen.triptych.browseAll')}
+              onPress={() => router.push('/triptych' as never)}
+            />
+          </View>
+        }
         renderItem={({ item }) => {
           const v3 = TYPES_V3[item.num as EnneaType];
           const localizedName = v3 ? getTypeText(v3, 'name', locale) : item.name;
@@ -236,6 +261,7 @@ const styles = StyleSheet.create({
 
   // ── Ma famille ──
   section: { marginBottom: spacing.xl },
+  deeper: { marginTop: spacing.xl },
   sectionLabel: {
     fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
     color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase',

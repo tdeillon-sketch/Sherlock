@@ -17,6 +17,9 @@ import {
 import { getLookalikesFor, lookalikeView } from '../../../constants/lookalikes';
 import { withLevelGate } from '../../../components/LockedFeature';
 import GameCaseLink from '../../../components/GameCaseLink';
+import { instinctName } from '../../../constants/instincts';
+import { readInstinct, readTriptych } from '../../../constants/deepen';
+import { DeeperLink } from '../../../components/SheetParts';
 
 // "que Léo" / "qu'Emma": the same elision rule as deName, which it reuses.
 function queName(name: string): string {
@@ -35,7 +38,7 @@ export default withLevelGate('profiles', ProfileDetailScreen);
 
 function ProfileDetailScreen() {
   const params = useLocalSearchParams<{
-    id: string; who?: string; member?: string; wing?: string; band?: string;
+    id: string; who?: string; member?: string; wing?: string; band?: string; instinct?: string; t?: string;
   }>();
   const typeIndex = parseInt(params.id ?? '1', 10) - 1;
   const type = TYPES[typeIndex];
@@ -85,6 +88,10 @@ function ProfileDetailScreen() {
       </View>
     );
   }
+
+  // The person's optional steps: saved with them, or just taken on a result.
+  const instinct = member?.instinct ?? readInstinct([params.instinct]);
+  const triptych = member?.triptych ?? readTriptych(String(params.t ?? '').split('-').map(Number), type.num);
 
   const wingOptions = TYPE_WINGS[type.num]; // [wing1, wing2]
   const wingVariantFr = selectedWing !== null ? getWing(type.num, selectedWing) : null;
@@ -363,6 +370,24 @@ function ProfileDetailScreen() {
           ))}
         </View>
       )}
+
+      {/* Go further: the instinct and the triptych with this type. A person
+          who took these steps finds their own sheet, the others browse. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('deepen.cardTitle')}</Text>
+        <DeeperLink
+          title={t('deepen.instinct.title')}
+          value={instinct ? instinctName(instinct, locale) : t('deepen.instinct.browse', { n: type.num })}
+          onPress={() => router.push(`/instincts?type=${type.num}${instinct ? `&instinct=${instinct}` : ''}` as never)}
+        />
+        <DeeperLink
+          title={t('deepen.triptych.title')}
+          value={triptych ? triptych.join(' · ') : t('deepen.triptych.browse', { n: type.num })}
+          onPress={() => router.push((triptych
+            ? `/triptych?t=${triptych.join('-')}`
+            : `/triptych?type=${type.num}`) as never)}
+        />
+      </View>
 
       {isPerson && frame !== 'child' ? (
         /* Adults: the age bands and the keys are written for a child */

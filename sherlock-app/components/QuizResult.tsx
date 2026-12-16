@@ -50,6 +50,8 @@ interface QuizResultProps {
    *  (a child, or a loved one they described): shown as a caution when it
    *  comes out first or second (one tends to see oneself in others). */
   raterType?: number | null;
+  /** Shown just before the actions (the optional steps). */
+  children?: React.ReactNode;
 }
 
 /** Single source of truth for type colors (data.ts) — so the same type never
@@ -62,7 +64,7 @@ function localizedTypeName(typeNum: number, locale: 'fr' | 'en'): string {
 }
 
 export default function QuizResult({
-  result, mode, onViewProfile, onSaveProfile, onNewChild, onReset, forProche = false, procheMode, raterType = null,
+  result, mode, onViewProfile, onSaveProfile, onNewChild, onReset, forProche = false, procheMode, raterType = null, children,
 }: QuizResultProps) {
   const { t, locale } = useT();
   const top = TYPES[result.topType - 1];
@@ -314,6 +316,8 @@ export default function QuizResult({
           <Text style={styles.keysMore}>{t('result.keysMore')}</Text>
         </View>
       )}
+
+      {children}
 
       {/* ── Actions ── */}
       <View style={styles.actions}>

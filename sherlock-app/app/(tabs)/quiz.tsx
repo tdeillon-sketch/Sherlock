@@ -14,7 +14,14 @@ import SegmentBar from '../../components/SegmentBar';
 import AdaptiveQuestion from '../../components/AdaptiveQuestion';
 import QuizResult from '../../components/QuizResult';
 import ConfidenceBar from '../../components/ConfidenceBar';
-import { auth, saveQuizResult, getUserData, isAnonymousUser, type ChildProfile } from '../../constants/firebase';
+import { auth, saveQuizResult, saveDeepening, getUserData, isAnonymousUser, type ChildProfile } from '../../constants/firebase';
+import DeepenFlow from '../../components/DeepenFlow';
+import DeepenCard from '../../components/DeepenCard';
+import { instinctName } from '../../constants/instincts';
+import {
+  buildInstinctRounds, buildTriptychRounds, scoreInstincts, scoreTriptych,
+  type DeepenKind, type DeepenRound, type Deepening,
+} from '../../constants/deepen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AdaptiveResult } from '../../hooks/useAdaptiveQuiz';
 import { TYPES as TYPES_V3 } from '../../constants/quiz_v3';
@@ -37,10 +44,21 @@ const TYPE_COLORS: Record<number, string> = {
   5: '#4a90d9', 6: '#5b9e8f', 7: '#e07b54', 8: '#c0443a', 9: '#8fa68f',
 };
 
+/** Where the result starts on screen, under the title and the progress bar. */
+const RESULT_TOP = 130;
+
+/** What is kept on the account (the display notes are not). */
+function stepsToSave(s: Deepening): { instincts?: string[]; triptych?: number[] } {
+  return {
+    ...(s.instincts ? { instincts: s.instincts } : {}),
+    ...(s.triptych ? { triptych: s.triptych } : {}),
+  };
+}
+
 export default function QuizScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
-  const { t } = useT();
+  const { t, locale } = useT();
   useEffect(() => { trackScreen('quiz').catch(() => {}); }, []);
 
   const {
@@ -122,20 +140,29 @@ export default function QuizScreen() {
   // (coming back from the second opinion or the save screen must not save
   // the same quiz again).
   const savedResultRef = useRef<typeof result>(null);
+  // Where this result is saved (your own history, a family profile): the
+  // optional steps taken afterwards are added there.
+  const savedAt = useRef<{ for: typeof result; quizAt: string | null; entryAt: string | null }>({ for: null, quizAt: null, entryAt: null });
+  const markSaved = (r: typeof result, where: { quizAt?: string; entryAt?: string }) => {
+    const known = savedAt.current.for === r ? savedAt.current : { quizAt: null, entryAt: null };
+    savedAt.current = { for: r, quizAt: where.quizAt ?? known.quizAt, entryAt: where.entryAt ?? known.entryAt };
+  };
   useEffect(() => {
     // On n'enregistre dans l'historique perso que SES propres tests (soi / enfant).
     // Un proche se sauvegarde explicitement comme profil nommé (pas d'auto-save).
     if (phase === 'result' && (subject === 'self' || subject === 'enfant') && result && !result.combined && savedResultRef.current !== result) {
       savedResultRef.current = result;
       const uid = auth.currentUser?.uid;
+      const completedAt = new Date().toISOString();
       if (uid) {
+        markSaved(result, { quizAt: completedAt });
         saveQuizResult(uid, {
           mode: subject === 'self' ? 'adulte' : (ageBand ?? 'enfant'),
           topType: result.topType,
           wingType: result.wingType,
           wingCertainty: result.wingCertainty,
           scores,
-          completedAt: new Date().toISOString(),
+          completedAt,
         }).catch(() => {});
       }
     }
@@ -189,6 +216,58 @@ export default function QuizScreen() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, result, subject, t]);
+
+  // ── Optional steps after a result: the instinct, the triptych ──
+  // Kept for the result they were taken on, dropped with it.
+  const [deepState, setDeepState] = useState<{ for: typeof result; steps: Deepening } | null>(null);
+  const deep = deepState && deepState.for === result ? deepState.steps : null;
+  const [deepening, setDeepening] = useState<{ for: typeof result; kind: DeepenKind; rounds: DeepenRound[] } | null>(null);
+  const startDeepening = (kind: DeepenKind) => {
+    if (!result || !ageBand) return;
+    hapticLight();
+    setDeepening({
+      for: result, kind,
+      rounds: kind === 'instinct'
+        ? buildInstinctRounds(ageBand)
+        : buildTriptychRounds(result.topType, ageBand, new Set(result.shownIds)),
+    });
+  };
+  // Back on the result, at the card the step started from (the result is
+  // drawn again from the top, its answer would be out of sight).
+  const resultScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const deepCardRef = useRef<React.ComponentRef<typeof View>>(null);
+  const backToCard = useRef(false);
+  const leaveDeepening = () => { backToCard.current = true; setDeepening(null); };
+  const onDeepCardLayout = () => {
+    if (!backToCard.current) return;
+    backToCard.current = false;
+    requestAnimationFrame(() => {
+      deepCardRef.current?.measureInWindow((_x, y) => {
+        resultScrollRef.current?.scrollTo({ y: Math.max(0, y - RESULT_TOP), animated: false });
+      });
+    });
+  };
+  const finishDeepening = (kind: DeepenKind, rounds: DeepenRound[]) => {
+    leaveDeepening();
+    if (!result) return;
+    // A combined view (regard croisé) holds shares of 100, a test about 12 points.
+    const base: Record<number, number> = {};
+    result.allScores.forEach((s) => { base[s.type] = s.score * (result.combined ? 0.12 : 1); });
+    const added: Deepening = kind === 'instinct'
+      ? scoreInstincts(rounds) : scoreTriptych(result.topType, base, rounds);
+    setDeepState({ for: result, steps: { ...(deep ?? {}), ...added } });
+    hapticSuccess();
+    AccessibilityInfo.announceForAccessibility(
+      added.instinctEven ? t('deepen.instinct.even')
+        : added.instincts ? `${t('deepen.instinct.kicker')} : ${instinctName(added.instincts[0], locale)}`
+          : `${t('deepen.triptych.kicker')} : ${(added.triptych ?? []).join(', ')}`,
+    );
+    const uid = auth.currentUser?.uid;
+    const steps = stepsToSave(added);
+    if (uid && savedAt.current.for === result && Object.keys(steps).length) {
+      saveDeepening(uid, savedAt.current, steps).catch(() => {});
+    }
+  };
 
   // ── Entrance animations: fade the segment bar in, reveal the result card ──
   const barAnim = useRef(new Animated.Value(0)).current;
@@ -297,7 +376,8 @@ export default function QuizScreen() {
         onCancel={backToResult}
         onSave={async (name, age, existingId) => {
           try {
-            await saveChildResult(name, age, existingId);
+            const entryAt = await saveChildResult(name, age, existingId, deep ? stepsToSave(deep) : undefined);
+            if (entryAt) markSaved(result, { entryAt });
           } catch {
             // Nothing was written (offline, or the chosen profile was deleted
             // meanwhile): keep the form; the family list is reloaded.
@@ -452,7 +532,16 @@ export default function QuizScreen() {
         first={crossBase}
         other={crossOther}
         combined={crossCombined}
-        onSave={() => requireAccount(keepCombined)}
+        onSave={() => requireAccount(() => {
+          // Steps taken on the first view stay with the child: the instinct
+          // always, the triptych if it still starts from the same type.
+          if (deepState && deepState.for === crossBase) {
+            const { triptych, triptychSoft, ...kept } = deepState.steps;
+            const same = crossCombined.topType === crossBase.topType;
+            setDeepState({ for: crossCombined, steps: { ...kept, ...(same ? { triptych, triptychSoft } : {}) } });
+          }
+          keepCombined();
+        })}
         onDone={reset}
       />
     );
@@ -460,6 +549,23 @@ export default function QuizScreen() {
 
   if (phase === 'second_result' && secondResult) {
     return <SecondResultScreen sr={secondResult} onDone={leaveSecondOpinion} />;
+  }
+
+  // ─────────────────────────────────────────────
+  //  Optional step in progress (over the result it starts from)
+  // ─────────────────────────────────────────────
+  if (phase === 'result' && result && ageBand && deepening && deepening.for === result) {
+    const { kind } = deepening;
+    return (
+      <DeepenFlow
+        key={kind}
+        kind={kind}
+        band={ageBand}
+        initialRounds={deepening.rounds}
+        onDone={(rounds) => finishDeepening(kind, rounds)}
+        onCancel={leaveDeepening}
+      />
+    );
   }
 
   // ── Common header pour le flow actif ──
@@ -637,7 +743,10 @@ export default function QuizScreen() {
             // lead of a two-tracks result opens without the top type's wing.
             const who = subject === 'enfant' ? 'child' : subject === 'self' ? 'self' : 'adult';
             const ty = type ?? result.topType;
-            const extra = ty === result.topType && result.wingType ? `&wing=${result.wingType}` : '';
+            const extra = ty !== result.topType ? ''
+              : (result.wingType ? `&wing=${result.wingType}` : '')
+                + (deep?.instincts ? `&instinct=${deep.instincts[0]}` : '')
+                + (deep?.triptych ? `&t=${deep.triptych.join('-')}` : '');
             router.push(`/profiles/${ty}?who=${who}${extra}` as never);
           }}
           onSaveProfile={() => requireAccount(goToSaveProfile)}
@@ -646,7 +755,20 @@ export default function QuizScreen() {
           forProche={subject === 'proche-self' || subject === 'proche-obs'}
           procheMode={subject === 'proche-obs' ? 'obs' : subject === 'proche-self' ? 'self' : undefined}
           raterType={subject === 'enfant' || subject === 'proche-obs' ? raterType : null}
-        />
+        >
+          <View ref={deepCardRef} collapsable={false} onLayout={onDeepCardLayout}>
+          <DeepenCard
+            topType={result.topType}
+            deep={deep}
+            secondLead={isTwoTracks(result.insightKind) ? result.secondType : null}
+            isChild={subject === 'enfant'}
+            onStart={startDeepening}
+            onOpen={(kind, type) => router.push((kind === 'instinct'
+              ? `/instincts?type=${type ?? result.topType}&instinct=${deep?.instincts?.[0] ?? ''}`
+              : `/triptych?t=${(deep?.triptych ?? []).join('-')}`) as never)}
+          />
+          </View>
+        </QuizResult>
 
         {/* Gentle reminder to create an account (anonymous users only) */}
         {nudgeCount != null && isAnonymousUser() && (
@@ -717,6 +839,7 @@ export default function QuizScreen() {
         {progressBar}
         {barSection}
         <ScrollView
+          ref={resultScrollRef}
           style={styles.scrollFlex}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
@@ -757,6 +880,7 @@ export default function QuizScreen() {
       {topBar}
       {progressBar}
       <ScrollView
+        ref={resultScrollRef}
         style={styles.scrollFlex}
         contentContainerStyle={styles.narrowScroll}
         showsVerticalScrollIndicator={false}

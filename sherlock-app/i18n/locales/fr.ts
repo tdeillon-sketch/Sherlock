@@ -674,6 +674,61 @@ export const fr = {
     procheHint: "S'ouvre après votre premier test.",
     // @locked
   },
+
+  // Optional steps after a test: instinct and triptych (constants/deepen.ts)
+  deepen: {
+    cardTitle: 'Aller plus loin',
+    cardBody: "Le résultat ci-dessus se suffit à lui-même. Si vous le souhaitez, deux étapes courtes le précisent.",
+    cardBodyChild: "Le résultat ci-dessus se suffit à lui-même. Si vous le souhaitez, deux étapes courtes le précisent. Un enfant change encore : prenez-les comme des pistes.",
+    fromLead: 'Les deux étapes partent du type {{n}}, la première de vos deux pistes.',
+    backToResult: 'Retour au résultat',
+    questionN: 'Question {{n}} sur {{total}}',
+    prompt: {
+      self: 'Touchez la phrase la plus proche de vous, puis la deuxième.',
+      child: 'Touchez la phrase la plus proche de votre enfant, puis la deuxième.',
+      proche: 'Touchez la phrase qui ressemble le plus à votre proche, puis la deuxième.',
+    },
+    promptHint: 'Touchez à nouveau une phrase pour changer d\'avis.',
+    rankA11y: 'Choix numéro {{n}}',
+    next: 'Suivant →',
+    readSheet: 'Lire la fiche',
+    redo: 'Refaire',
+    strength: 'Sa force',
+    watch: 'À surveiller',
+    key: 'La clé',
+    caveat: "Ce sont des repères pour observer, pas des étiquettes. Gardez ce qui vous parle et laissez le reste.",
+    instinct: {
+      title: 'L\'instinct',
+      kicker: 'Instinct',
+      desc: "Ce qui passe d'abord : la sécurité, le groupe ou le lien à deux. 6 questions.",
+      see: 'Voir l\'instinct →',
+      close: 'Tout proche derrière : {{b}}. Lisez aussi cette fiche avant de trancher.',
+      intro: "Trois instincts nous aident à vivre : se préserver, trouver sa place dans le groupe, créer un lien fort à deux. Nous avons les trois, mais l'un passe souvent en premier.",
+      even: "Les trois instincts arrivent à égalité. Laissez passer quelques jours, observez, puis refaites l'étape.",
+      withLead: 'Avec le type {{n}}',
+      withType: 'Avec chaque type',
+      inGeneral: 'Cet instinct en général',
+      browse: 'Les trois façons d\'être un {{n}}',
+      browseAll: 'Conservation, Social, Tête-à-tête, avec chacun des neuf types',
+    },
+    triptych: {
+      title: 'Le triptyque',
+      kicker: 'Triptyque',
+      desc: 'Un type dans chaque centre : le ventre, le cœur, la tête. 6 questions.',
+      see: 'Voir le triptyque →',
+      soft: 'Le {{a}} est la voix la moins nette : elle peut encore bouger.',
+      softBoth: 'Le {{a}} et le {{b}} sont encore peu nets : ces deux voix peuvent bouger.',
+      intro: "Le type dominant n'est pas seul. Dans chacun des trois centres, un type parle plus fort que les deux autres. Choisissez-en un par ligne pour lire la fiche.",
+      gut: 'Le ventre : agir',
+      heart: 'Le cœur : ressentir',
+      head: 'La tête : penser',
+      whoLeads: 'Lequel mène ?',
+      leads: 'Le {{n}} mène',
+      browse: 'Le {{n}} et ses deux autres voix',
+      browseAll: 'Un type dans chaque centre : 27 combinaisons',
+    },
+    // @deepen
+  },
 };
 
 export type LocaleKeys = typeof fr;
