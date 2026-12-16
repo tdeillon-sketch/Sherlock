@@ -307,9 +307,9 @@ export const fr = {
     confidenceLabel: 'Confiance du résultat',
     wingDetected: 'Aile détectée',
     wingLikely: 'Aile probable',
-    wingDescriptionSoft: "Combinaison {{top}} avec peut-être une teinte de {{wing}}. Voir l'aile dans la section Profils pour le détail complet.",
+    wingDescriptionSoft: "Combinaison : {{top}}, peut-être teinté par {{wing}}. Voir l'aile dans la section Profils pour le détail complet.",
     wingTagShort: 'aile',
-    wingDescription: 'Combinaison {{top}} avec une teinte forte de {{wing}}. Voir l\'aile dans la section Profils pour le détail complet.',
+    wingDescription: 'Combinaison : {{top}}, fortement teinté par {{wing}}. Voir l\'aile dans la section Profils pour le détail complet.',
     wingIndeterminate: 'Aile indéterminée',
   },
 
