@@ -37,11 +37,16 @@ export const fr = {
 
     // 1 — À quoi sert cette app
     introTitle: "Voir l'autre tel qu'il est.",
-    introBody: "5herlock vous aide à comprendre votre enfant, et votre conjoint, tel qu'il est, pas tel que vous l'imaginez. Il s'appuie sur l'Ennéagramme : neuf manières d'être au monde, aucune meilleure qu'une autre. Pas une étiquette, une carte. Pour voir ce qui se joue chez l'autre, et ajuster votre réponse.",
+    introBody: "Comprendre votre enfant, et votre conjoint, grâce à l'Ennéagramme : neuf manières d'être au monde, aucune meilleure qu'une autre. Pas une étiquette, une carte.",
 
-    // 2 — Quoi est quoi (les 4 onglets reprennent leur nom via tabs.*)
-    guideTitle: 'Quoi est quoi',
-    guideQuizDesc: "Typez-vous, votre enfant ou un proche. Puis demandez un second avis à quelqu'un qui vous connaît bien.",
+    // 2 — Les parties de l'app (les 4 onglets reprennent leur nom via tabs.*)
+    quizShort: 'Vous, votre enfant ou un proche.',
+    quizShortL1: 'Vous ou votre enfant.',
+    profilesShort: 'Votre famille et les neuf types.',
+    duoShort: "Ce que deux profils s'apportent.",
+    gameShort: 'Un jeu pour reconnaître les types.',
+    mapShort: 'Votre foyer vu comme un système.',
+    // Écrans « S'ouvre au niveau n »
     guideProfilesDesc: 'Votre famille et les neuf profils en détail, avec des clés concrètes pour accompagner chacun.',
     guideDuoDesc: "Ce que deux profils s'apportent, et là où ils se heurtent : parent et enfant, ou couple.",
     guideGameDesc: "Un jeu pour apprendre à reconnaître les neuf façons d'être, à travers des personnalités connues. Et Mon journal : une question par jour, pour vous.",
@@ -50,15 +55,19 @@ export const fr = {
 
     // Par quoi commencer
     startTitle: 'Par quoi commencer',
-    startBody: "Par vous. Faites le quiz sur vous-même : quelques minutes suffisent. Puis sur votre enfant. Le reste s'éclaire ensuite : les profils, le duo, la carte de famille.",
-    startCta: 'Faire le quiz',
+    startBody: "Par vous, puis votre enfant. Quelques minutes suffisent.",
+    // Il ne manque que son propre test
+    ownTitle: 'Et vous ?',
+    ownBody: 'Faites aussi le test sur vous. Quelques minutes suffisent.',
 
     // 3 — Ce que vous pouvez atteindre (paragraphes séparés par une ligne vide)
     reachTitle: "Si vous prenez le temps d'aller au fond",
-    reachBody: "Voir votre enfant tel qu'il est, et non comme un petit vous.\n\nComprendre pourquoi une même situation fait réagir chacun si différemment, et cesser d'y voir de la mauvaise volonté.\n\nSavoir quoi essayer, et quoi éviter, dans les moments où ça déborde.\n\nReconnaître les frictions de votre couple et de votre famille pour ce qu'elles sont : deux manières d'être qui se frottent.\n\nGarder, jour après jour, la trace de ce que vous observez et de ce que vous apprenez.",
+    reachBody: "Voir votre enfant tel qu'il est, et non comme un petit vous.\n\nComprendre pourquoi une même situation fait réagir chacun si différemment.\n\nSavoir quoi essayer, et quoi éviter, dans les moments où ça déborde.",
 
     // 4 — Pourquoi cette application (un seul bloc ; paragraphes séparés par une ligne vide)
     whyTitle: 'Pourquoi cette application',
+    whyLead: "Je suis père de deux filles. Certains soirs, après les avoir couchées, je reste un moment dans le couloir et je me demande : est-ce que je fais bien ?",
+    whyMore: 'Lire la suite',
     whyBody: "Je suis père de deux filles. Je ne suis pas un spécialiste de la parentalité, et je n'ai pas de recette pour élever vos enfants. Certains soirs, après les avoir couchées, je reste un moment dans le couloir et je me demande : est-ce que je fais bien ? Cette question m'accompagne depuis la première fois où j'ai tenu ma fille dans mes bras. Ce jour-là, elle s'est imposée sous une autre forme : que vais-je lui transmettre ?\n\nElle a pris un autre poids à la mort de mon père, en 2025. En devenant père, je m'étais demandé ce que j'allais transmettre. En perdant le mien, j'ai mesuré ce que j'avais reçu : le bon, le maladroit, le silencieux. Dans ma famille, le silence remplaçait souvent la confrontation. Mon père avait une phrase : « Quand on a un problème, on le met dans sa poche et on met son mouchoir dessus. » C'était dit avec bienveillance. J'en porte encore la trace : ce que je ressens, je le pense plus que je ne le montre. Si je ne trie pas ce que j'ai reçu, je le transmettrai en bloc, le meilleur comme le pire. Car la transmission passe autant par nos réflexes et nos silences que par nos paroles.\n\nUn vieux récit de Platon m'aide à penser cette tâche. Chargé de répartir les qualités entre les vivants, Épiméthée donne aux uns la force, aux autres la vitesse, les ailes ou la fourrure. Lorsque vient le tour de l'être humain, il ne reste rien. Prométhée lui apporte le feu ; Zeus, le sens de la justice et le respect mutuel. Mais le mode d'emploi, personne ne le lui donne. L'homme est l'animal inachevé, et c'est précisément dans ce dénuement que réside sa grandeur.\n\nC'est parce qu'il est inachevé qu'il a besoin de parents. L'enfant qui naît ne porte pas un programme à dérouler ; il porte un potentiel à éveiller. Élever un animal, c'est activer ce qui est déjà là. Élever un humain, c'est créer. C'est terrifiant, parce que rien n'est garanti. C'est exaltant, parce que si rien n'est écrit, tout est possible. Ce que j'ai reçu ne décide pas de ce que je transmets.\n\nMais l'enfant fait aussi quelque chose de singulier de ce qu'il reçoit. Mes filles grandissent auprès du même père, et chacune vit notre relation à sa manière. Pour les accompagner, il me faut donc connaître à la fois celui qui transmet et celle qui reçoit. Cette application est née de ce double regard. Mon métier, c'est la synthèse : j'accompagne des entreprises dans leurs transformations, et le travail est le même à la maison. Connaître ses forces et ses monstres. Sortir de sa boîte pour voir l'autre tel qu'il est. Les neuf manières d'être au monde proposées ici sont des repères pour cela : comprendre que votre enfant n'est pas un mini-vous, et que votre conjoint non plus. C'est une carte, pas une case : elle n'a de valeur que si elle aide à mieux voir la personne devant soi, en lui laissant la liberté de nous surprendre.\n\nJe doute encore, le soir, dans le couloir. Mais le parent qui doute est un parent qui cherche, et mon doute devient plus précis : ai-je laissé à mes filles la place d'être elles-mêmes ? L'enfant est le miroir le plus honnête que la vie puisse vous tendre, et la finalité de tout cela est de se rendre progressivement inutile. Alors commencez par regarder. Observez un moment où votre enfant fait quelque chose que vous n'aviez pas prévu. Que choisit-il quand personne ne lui dit quoi choisir ? La transmission commence aussi là : dans la place que nous faisons à ce que nous n'avons pas choisi.",
     whySignature: 'Thomas',
   },
@@ -97,14 +106,11 @@ export const fr = {
     selfTitle: 'Moi-même',
     selfDesc: 'Auto-évaluation pour adulte',
     history: 'Voir l\'historique',
-    headerSelf: '🪞 Moi-même',
-    headerChild: '🧒 Mon enfant',
     legendSelf: 'Votre profil',
     legendChild: 'Profil de votre enfant',
     yearsOld: '{{n}} ans',
     procheTitle: 'Un proche',
     procheDesc: 'Typer votre conjoint, un ami, un parent…',
-    headerProche: '👥 Un proche',
     legendProche: 'Profil de votre proche',
   },
 
@@ -118,7 +124,7 @@ export const fr = {
   },
 
   feedback: {
-    homeLink: "✉️ Une idée pour améliorer l'app ? Écrivez-moi.",
+    homeLink: "Une idée pour améliorer l'app ? Écrivez-moi.",
     cardTitle: "Améliorer l'app",
     cardBody: "Si quelque chose résonne, si quelque chose vous heurte, ou si vous avez une idée pour améliorer l'app : écrivez-moi.",
     cta: 'Écrire à Thomas',
@@ -130,7 +136,7 @@ export const fr = {
 
   familyMap: {
     title: 'Carte de famille',
-    cta: '🗺️ Voir la carte de famille',
+    cta: 'Voir la carte de famille',
     loadError: "Impossible de charger votre famille pour le moment. Vérifiez votre connexion et réessayez.",
     retry: 'Réessayer',
     needTwo: "La carte montre les personnes de « Ma famille ». Pour voir les dynamiques, il en faut au moins 2 : votre propre test s'y ajoute tout seul, et pour votre enfant ou un proche, sauvegardez son profil à la fin de son test.",
@@ -167,7 +173,7 @@ export const fr = {
     a11yNotPlaced: 'Point pas encore placé, il est au centre.',
   },
   cross: {
-    cta: "👥 Croiser avec le regard de l'autre parent",
+    cta: "Croiser avec le regard de l'autre parent",
     ctaHint: "L'autre parent répond au même test sur ce téléphone, puis on compare et on combine vos deux regards.",
     introTitle: "Le regard de l'autre parent",
     introBody: "Passez le téléphone à l'autre parent. Même test, sans voir vos réponses. Ensuite, on compare vos deux regards et on les combine.",
@@ -188,7 +194,7 @@ export const fr = {
     done: 'Terminé',
   },
   second: {
-    cta: '🔎 Faire vérifier par un proche',
+    cta: 'Faire vérifier par un proche',
     ctaHint: "Se typer soi-même est difficile : confrontez votre profil au regard d'un proche.",
     introTitle: "Le regard d'un proche",
     introBody: 'Se typer soi-même est difficile. Passez le téléphone à un proche qui vous connaît bien : quelques questions sur vous, puis on compare son regard au vôtre.',
@@ -208,7 +214,7 @@ export const fr = {
     noAnswer: "Votre proche n'a approuvé aucune affirmation : il n'y a rien à comparer. Vous pouvez recommencer quand vous voulez.",
     needSelf: "Faites d'abord le quiz pour vous : le regard d'un proche se compare à votre propre profil.",
     loadError: 'Impossible de retrouver votre profil pour le moment. Vérifiez votre connexion et réessayez.',
-    againCta: "🔎 Demander le regard d'un proche",
+    againCta: "Demander le regard d'un proche",
   },
 
   // Quiz: age picker
@@ -224,14 +230,14 @@ export const fr = {
     likertSubtitle1Proche: 'Pour chaque affirmation, à quel point ça décrit votre proche ?',
     likertSubtitleNChild: 'On continue : glissez chaque curseur selon ce que vous observez chez votre enfant.',
     likertSubtitleNProche: 'On continue : glissez chaque curseur selon ce que vous observez chez votre proche.',
-    likertHintChild: 'Faites glisser le point. Au centre : sans avis. À droite si ça décrit bien votre enfant, à gauche si non.',
-    likertHintProche: 'Faites glisser le point. Au centre : sans avis. À droite si ça décrit bien votre proche, à gauche si non.',
+    likertHintChild: 'Faites glisser le point, ou appuyez sur − et +. Au centre : sans avis. À droite si ça décrit bien votre enfant, à gauche si non.',
+    likertHintProche: 'Faites glisser le point, ou appuyez sur − et +. Au centre : sans avis. À droite si ça décrit bien votre proche, à gauche si non.',
     likertSubtitleN: 'On continue : glissez chaque curseur selon votre perception.',
     nudgeText: 'Vous avez déjà fait {{n}} tests. Créez votre compte pour enregistrer votre famille et la retrouver sur tous vos appareils.',
     nudgeCta: 'Créer mon compte',
     nudgeLater: 'Plus tard',
     childNotice: "Ce test est pensé pour un enfant de 10 ans et plus. Plus jeune, sa personnalité est encore en train de se dessiner : prenez le résultat comme une piste, pas comme une étiquette.",
-    likertHint: 'Faites glisser le point. Au centre : sans avis. À droite si ça vous ressemble, à gauche si non.',
+    likertHint: 'Faites glisser le point, ou appuyez sur − et +. Au centre : sans avis. À droite si ça vous ressemble, à gauche si non.',
     budgetSubtitle: 'Répartissez 10 points sur ces affirmations',
     budgetHint: "Vous pouvez aller en négatif (jusqu'à −3) pour retirer du signal. Chaque point consomme du budget.",
     finalSubtitle: 'Départagez vos finalistes',
@@ -297,8 +303,8 @@ export const fr = {
     actionsViewProfile: 'Voir le profil complet →',
     actionsSave: '💾 Sauvegarder le profil de cet enfant',
     actionsSaveProche: '💾 Sauvegarder le profil de ce proche',
-    actionsNew: '👨‍👩‍👧 Faire le quiz pour un autre enfant',
-    actionsNewProche: '👥 Faire le quiz pour un autre proche',
+    actionsNew: 'Faire le quiz pour un autre enfant',
+    actionsNewProche: 'Faire le quiz pour un autre proche',
     actionsReset: 'Refaire le quiz',
     confidenceVeryHigh: 'Très confiant',
     confidenceHigh: 'Confiant',
@@ -385,6 +391,7 @@ export const fr = {
     signOut: 'Se déconnecter',
     noAccount: "Vous utilisez 5herlock sans compte. Créez-en un pour enregistrer votre famille et votre journal, et ne rien perdre en changeant de téléphone. Déjà un compte ? Connectez-vous ci-dessous.",
     createAccount: 'Me connecter ou créer un compte',
+    privacyPolicy: 'Politique de confidentialité',
     deleteAnonBtn: 'Effacer mes données',
     signOutErrorTitle: 'Erreur',
     signOutErrorBody: 'Impossible de se déconnecter',
@@ -419,7 +426,7 @@ export const fr = {
   profilesList: {
     title: "Les 9 profils de l'Ennéagramme",
     subtitle: 'Votre famille, puis chaque type en détail, pour mieux comprendre les vôtres.',
-    allTypes: 'Tous les profils',
+    hint: 'Touchez un type pour le découvrir.',
   },
 
   // Profile detail page
@@ -464,10 +471,10 @@ export const fr = {
   // Duo screen
   duo: {
     title: 'Duo',
-    subtitle: 'Dynamiques entre profils Ennéagramme',
-    shortcuts: 'Comparer rapidement',
+    subtitle: 'Tournez les roues pour voir ce que deux profils s\'apportent.',
     profileA: 'Profil A',
     profileB: 'Profil B',
+    swap: 'Échanger les deux profils',
     roleAdulte: 'Adulte',
     roleEnfant: 'Enfant',
     contextPairs: 'Amitié entre enfants (5–17 ans)',
@@ -487,9 +494,6 @@ export const fr = {
     sectionAdviceEnfant: 'Conseil pratique pour vous, parent',
     sectionAdviceAdulte: 'Conseil pour mieux vivre ensemble',
     sectionContext: 'Dans votre situation',
-    typePrefix: 'Type',
-    emptyTitle: 'Sélectionnez deux profils',
-    emptyDesc: 'Choisissez un type à gauche et un à droite pour découvrir la dynamique entre ces deux personnalités.',
   },
 
 
@@ -504,6 +508,9 @@ export const fr = {
     deleteConfirmBody: 'Cette action est irréversible.',
     delete: 'Supprimer',
     cancel: 'Annuler',
+    replaceTitle: "Vous avez déjà répondu aujourd'hui",
+    replaceBody: 'Voulez-vous remplacer cette réponse ?',
+    replace: 'Remplacer',
     viewJournal: 'Voir mes réponses',
     // Carte « Mon journal » (onglet Testez-vous)
     cardEyebrow: 'Mon journal',
@@ -650,12 +657,12 @@ export const fr = {
   levels: {
     kicker: 'Niveau {{n}} sur 3',
     l1Title: 'Commencez par un premier test',
-    l1Body: "Sur vous ou sur votre enfant : quelques minutes suffisent. Ce premier test ouvre le niveau 2, avec les neuf profils en détail et le Duo.",
+    l1Body: "Sur vous ou sur votre enfant, en quelques minutes. Ce test ouvre les neuf profils et le Duo.",
     l2Title: 'Typez une deuxième personne',
-    l2BodySelf: "Votre enfant, votre conjoint ou un proche. Ce deuxième test ouvre le niveau 3 : la carte de famille, Mon journal et le jeu, pour vous entraîner à reconnaître les neuf profils.",
-    l2BodyOther: "Vous-même, un autre enfant ou un proche. Ce deuxième test ouvre le niveau 3 : la carte de famille, Mon journal et le jeu, pour vous entraîner à reconnaître les neuf profils.",
+    l2BodySelf: "Votre enfant, votre conjoint ou un proche. Ce test ouvre le jeu, Mon journal et la carte de famille.",
+    l2BodyOther: "Vous-même, un autre enfant ou un proche. Ce test ouvre le jeu, Mon journal et la carte de famille.",
     cta: 'Faire le quiz',
-    free: "Tout est gratuit. Chaque niveau s'ouvre au fil de vos tests.",
+    free: "Tout est gratuit, et s'ouvre au fil de vos tests.",
     openedTitle: 'Niveau {{n}} ouvert',
     opened2Body: 'Les neuf profils en détail et le Duo sont maintenant ouverts, dans la barre du bas.',
     opened3Body: "Le jeu et Mon journal vous attendent dans l'onglet {{tab}}.",

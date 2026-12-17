@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../../constants/theme';
 import { TYPES, typeColor } from '../../../constants/data';
@@ -20,6 +20,7 @@ import GameCaseLink from '../../../components/GameCaseLink';
 import { instinctName } from '../../../constants/instincts';
 import { readInstinct, readTriptych } from '../../../constants/deepen';
 import { DeeperLink } from '../../../components/SheetParts';
+import TabScrollView from '../../../components/TabScrollView';
 
 // "que Léo" / "qu'Emma": the same elision rule as deName, which it reuses.
 function queName(name: string): string {
@@ -157,7 +158,7 @@ function ProfileDetailScreen() {
   }));
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <TabScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Top bar with back button */}
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
@@ -447,7 +448,7 @@ function ProfileDetailScreen() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </TabScrollView>
   );
 }
 

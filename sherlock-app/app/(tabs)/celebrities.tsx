@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import {
-  View, Text, ScrollView, Pressable, StyleSheet,
+  View, Text, Pressable, StyleSheet,
   Animated, useWindowDimensions, Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,6 +20,8 @@ import { useT, type Locale } from '../../i18n';
 import JournalCard from '../../components/JournalCard';
 import { hapticSuccess, hapticError } from '../../utils/haptics';
 import { withLevelGate } from '../../components/LockedFeature';
+import TabScrollView from '../../components/TabScrollView';
+import { IconDisc } from '../../components/AppIcon';
 
 // ── Locale-aware lookups (field-level fallback) ──
 // In EN, prefer the EN translation; if a field is missing, fall back to FR.
@@ -540,7 +542,7 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
         <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView style={styles.revealScroll} contentContainerStyle={styles.revealContent}>
+      <TabScrollView style={styles.revealScroll} contentContainerStyle={styles.revealContent}>
         {/* Big result */}
         <View style={[styles.revealResult, playState.correct ? styles.revealCorrect : styles.revealWrong]}>
           {playState.correct && <CelebrationBurst />}
@@ -593,7 +595,7 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
         <Pressable onPress={onQuit} style={styles.quitBtn}>
           <Text style={styles.quitBtnText}>{t('dossiers.quitTraining')}</Text>
         </Pressable>
-      </ScrollView>
+      </TabScrollView>
     </View>
   );
 }
@@ -612,7 +614,7 @@ function CollectionScreen({ unlockedFiches, onFiche, onBack }: {
   const remaining = FICHES.length - unlockedFiches.length;
 
   return (
-    <ScrollView style={styles.collectionScroll} contentContainerStyle={styles.collectionContent}>
+    <TabScrollView style={styles.collectionScroll} contentContainerStyle={styles.collectionContent}>
       <View style={styles.screenHeader}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
           <Text style={styles.backBtnText}>‹</Text>
@@ -696,7 +698,7 @@ function CollectionScreen({ unlockedFiches, onFiche, onBack }: {
           </View>
         );
       })}
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -712,7 +714,7 @@ function FicheScreen({ ficheId, onBack }: { ficheId: string; onBack: () => void 
   const funFact = getFunFactLocalized(fiche.id, locale);
 
   return (
-    <ScrollView style={styles.ficheScroll} contentContainerStyle={styles.ficheContent}>
+    <TabScrollView style={styles.ficheScroll} contentContainerStyle={styles.ficheContent}>
       <View style={styles.screenHeader}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
           <Text style={styles.backBtnText}>‹</Text>
@@ -767,7 +769,7 @@ function FicheScreen({ ficheId, onBack }: { ficheId: string; onBack: () => void 
       <Text style={[styles.disclaimer, { marginHorizontal: spacing.md, marginBottom: spacing.xl }]}>
         {t('dossiers.disclaimer')}
       </Text>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -786,7 +788,7 @@ function HubScreen({
 }) {
   const { t } = useT();
   return (
-    <ScrollView
+    <TabScrollView
       style={styles.hubScroll}
       contentContainerStyle={styles.hubContent}
       keyboardShouldPersistTaps="handled"
@@ -814,7 +816,7 @@ function HubScreen({
           style={styles.modeGradient}
         >
           <View style={styles.modeRow}>
-            <Text style={styles.modeEmoji}>🎓</Text>
+            <IconDisc name="training" size={48} style={styles.modeDiscOnAccent} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.modeTitle, styles.modeTitleOnAccent]}>{t('dossiers.trainingTitle')}</Text>
               <Text style={[styles.modeDesc, styles.modeDescOnAccent]}>{t('dossiers.trainingDesc')}</Text>
@@ -834,9 +836,7 @@ function HubScreen({
       >
         <View style={styles.modeBody}>
           <View style={styles.modeRow}>
-            <View style={[styles.modeIconBox, { backgroundColor: '#d4a03c22', borderColor: '#d4a03c55' }]}>
-              <Text style={styles.modeEmoji}>📔</Text>
-            </View>
+            <IconDisc name="casebook" size={48} />
             <View style={{ flex: 1 }}>
               <Text style={styles.modeTitle}>{t('dossiers.pokedexTitle')}</Text>
               <Text style={styles.modeDesc}>
@@ -850,7 +850,7 @@ function HubScreen({
 
       {/* Public figures: a reading of their public image, not a verdict */}
       <Text style={styles.disclaimer}>{t('dossiers.disclaimer')}</Text>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -879,7 +879,7 @@ function PlayingScreen({ playState, onRevealNext, onSubmit, onFauxAmis, onConfir
         <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView style={styles.playScroll} contentContainerStyle={styles.playScrollContent}>
+      <TabScrollView style={styles.playScroll} contentContainerStyle={styles.playScrollContent}>
         {c.format === 'enquete' && (
           <EnqueteScreen cas={c} playState={playState} onRevealNext={onRevealNext} onSubmit={onSubmit} />
         )}
@@ -898,7 +898,7 @@ function PlayingScreen({ playState, onRevealNext, onSubmit, onFauxAmis, onConfir
             <Text style={styles.confirmBtnText}>{t('dossiers.seeResult')}</Text>
           </Pressable>
         )}
-      </ScrollView>
+      </TabScrollView>
     </View>
   );
 }
@@ -944,7 +944,7 @@ function CelebritiesScreen() {
   const {
     screen, progress, playState, selectedFicheId, loading,
     openCollection, openFiche, goBack,
-    startEntrainement, openCase,
+    startEntrainement, openCase, goHub,
     revealNextIndice, submitAnswer, submitFauxAmis, confirmAndReveal, nextCase, quitSession,
     rankUp, clearRankUp,
   } = useDossier();
@@ -953,12 +953,18 @@ function CelebritiesScreen() {
   // `case` (an opaque case id) opens that case in training. It is cleared
   // once handled, so the case does not reopen on the next visit to the tab
   // and the same link works again later.
-  const { case: caseParam } = useLocalSearchParams<{ case?: string }>();
+  const { case: caseParam, journal } = useLocalSearchParams<{ case?: string; journal?: string }>();
   useEffect(() => {
     if (!caseParam) return;
     openCase(String(caseParam));
     router.setParams({ case: undefined });
   }, [caseParam, openCase]);
+  // From the question of the day on Home: the card is on the first screen.
+  useEffect(() => {
+    if (!journal) return;
+    goHub();
+    router.setParams({ journal: undefined } as never);
+  }, [journal, goHub]);
 
   if (loading) {
     return (
@@ -1121,11 +1127,7 @@ const styles = StyleSheet.create({
   modeFeatured: { borderColor: 'transparent' },
   modeGradient: { padding: spacing.md },
   modeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  modeIconBox: {
-    width: 48, height: 48, borderRadius: 24, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  modeEmoji: { fontSize: 24 },
+  modeDiscOnAccent: { backgroundColor: '#ffffff26' },
   modeTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, marginBottom: 2 },
   modeDesc: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, lineHeight: 18 },
   modeChevron: { fontSize: 22, fontWeight: '300', color: colors.textMuted, paddingHorizontal: spacing.sm },

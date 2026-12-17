@@ -8,12 +8,13 @@
 // ═══════════════════════════════════════════════════════════════
 
 import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import { useT } from '../i18n';
 import { FEATURE_LEVEL, useLevelState, useUnlocked, type Feature, type LevelState } from '../constants/levels';
 import { openNewTest } from '../constants/quizIntent';
+import TabScrollView from './TabScrollView';
 
 /** Title and description of each feature (the Home guide's wording). */
 const COPY: Record<Feature, { title: string; desc?: string }> = {
@@ -94,7 +95,7 @@ export default function LockedFeature({ feature, showBack = false }: { feature: 
       ) : (
         <View style={styles.topSpacer} />
       )}
-      <ScrollView contentContainerStyle={styles.content}>
+      <TabScrollView contentContainerStyle={styles.content}>
         <Text style={styles.featureTitle} accessibilityRole="header">{t(copy.title)}</Text>
         {copy.desc ? <Text style={styles.featureDesc}>{t(copy.desc)}</Text> : null}
 
@@ -115,7 +116,7 @@ export default function LockedFeature({ feature, showBack = false }: { feature: 
           </Pressable>
           <Text style={styles.free}>{t('levels.free')}</Text>
         </View>
-      </ScrollView>
+      </TabScrollView>
     </View>
   );
 }
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
   how: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: colors.text, marginTop: spacing.sm },
   cta: {
     marginTop: spacing.md, alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center',
-    backgroundColor: colors.accent, borderRadius: radius.full,
+    backgroundColor: colors.accentStrong, borderRadius: radius.full,
     paddingVertical: 11, paddingHorizontal: spacing.lg,
   },
   ctaText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.white },

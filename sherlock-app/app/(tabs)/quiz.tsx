@@ -6,7 +6,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
-import { TYPES } from '../../constants/data';
+import { TYPES, typeColor } from '../../constants/data';
 import { useAdaptiveQuiz, isTwoTracks } from '../../hooks/useAdaptiveQuiz';
 import type { SecondOpinionResult } from '../../hooks/useAdaptiveQuiz';
 import { trackScreen } from '../../constants/firebase';
@@ -33,11 +33,23 @@ import { useLevel, isUnlocked, recordTypedPerson, type Level } from '../../const
 import DetectiveRules from '../../components/DetectiveRules';
 import { deName } from '../../utils/frenchName';
 import { requireAccount, openSignIn } from '../../constants/authGate';
+import TabScrollView from '../../components/TabScrollView';
+import { EnneagramEmblem } from '../../components/EnneagramCircle';
+import AppIcon, { IconDisc, type AppIconName } from '../../components/AppIcon';
 
-const SUBJECTS: { key: QuizSubject; emoji: string; titleKey: string; descKey: string }[] = [
-  { key: 'enfant', emoji: '🧒', titleKey: 'subject.childTitle', descKey: 'subject.childDesc' },
-  { key: 'self',   emoji: '🪞', titleKey: 'subject.selfTitle',  descKey: 'subject.selfDesc' },
+// You first: it is where Home says to start.
+const SUBJECTS: { key: QuizSubject; icon: AppIconName; tint: string; titleKey: string; descKey: string }[] = [
+  { key: 'self',   icon: 'self', tint: colors.accent, titleKey: 'subject.selfTitle',  descKey: 'subject.selfDesc' },
+  { key: 'enfant', icon: 'child', tint: typeColor(5),  titleKey: 'subject.childTitle', descKey: 'subject.childDesc' },
 ];
+
+/** Top bar title: who the test is about. */
+const subjectTitle = (icon: AppIconName, title: string) => (
+  <View style={styles.subjectTitle}>
+    <AppIcon name={icon} size={22} />
+    <Text style={styles.quizTopBarTitle}>{title}</Text>
+  </View>
+);
 
 const TYPE_COLORS: Record<number, string> = {
   1: '#6b8f71', 2: '#c0713a', 3: '#d4a437', 4: '#7b68b5',
@@ -296,62 +308,77 @@ export default function QuizScreen() {
   // ─────────────────────────────────────────────
   if (phase === 'select_subject') {
     return (
-      <View style={styles.selectContainer}>
-        <View style={styles.selectInner}>
-          <Text style={styles.selectTitle}>{t('subject.title')}</Text>
-          <Text style={styles.selectSub}>{t('subject.subtitle')}</Text>
+      <TabScrollView style={styles.startScreen} contentContainerStyle={styles.startContent}>
+        <View style={styles.startInner}>
+          <EnneagramEmblem size={132} />
+          <Text style={styles.startTitle} accessibilityRole="header">{t('subject.title')}</Text>
+          <Text style={styles.startSub}>{t('subject.subtitle')}</Text>
 
-          {SUBJECTS.map((s) => (
-            <Pressable
-              key={s.key}
-              style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
-              onPress={() => selectSubject(s.key)}
-            >
-              <Text style={styles.modeEmoji}>{s.emoji}</Text>
-              <View style={styles.modeText}>
-                <Text style={styles.modeTitle}>{t(s.titleKey)}</Text>
-                <Text style={styles.modeDesc}>{t(s.descKey)}</Text>
-              </View>
-            </Pressable>
-          ))}
+          <View style={styles.tiles}>
+            {SUBJECTS.map((s) => (
+              <Pressable
+                key={s.key}
+                onPress={() => { hapticLight(); selectSubject(s.key); }}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(s.titleKey)}. ${t(s.descKey)}`}
+                style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+              >
+                <LinearGradient
+                  colors={[s.tint + '66', s.tint + '1a']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0.6, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <IconDisc name={s.icon} size={64} />
+                <Text style={styles.tileTitle}>{t(s.titleKey)}</Text>
+                <Text style={styles.tileDesc}>{t(s.descKey)}</Text>
+              </Pressable>
+            ))}
+          </View>
 
           {/* Typing someone close opens at level 2 (after a first test):
               shown greyed before, with what opens it. */}
           {isUnlocked('proche', level) ? (
-          <Pressable
-            style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
-            onPress={goToProcheMode}
-          >
-            <Text style={styles.modeEmoji}>👥</Text>
-            <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>{t('subject.procheTitle')}</Text>
-              <Text style={styles.modeDesc}>{t('subject.procheDesc')}</Text>
-            </View>
-          </Pressable>
+            <Pressable
+              onPress={() => { hapticLight(); goToProcheMode(); }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.startRow, pressed && styles.tilePressed]}
+            >
+              <IconDisc name="close" size={48} />
+              <View style={styles.modeText}>
+                <Text style={styles.modeTitle}>{t('subject.procheTitle')}</Text>
+                <Text style={styles.startRowDesc}>{t('subject.procheDesc')}</Text>
+              </View>
+              <Text style={styles.startRowArrow}>›</Text>
+            </Pressable>
           ) : (
-          <View
-            style={[styles.modeCard, styles.modeCardLocked]}
-            accessible
-            accessibilityState={{ disabled: true }}
-            accessibilityLabel={`${t('subject.procheTitle')}. ${t('locked.procheHint')}`}
-          >
-            <Text style={[styles.modeEmoji, styles.lockedFade]}>👥</Text>
-            <View style={styles.modeText}>
-              <Text style={[styles.modeTitle, styles.lockedFade]}>{t('subject.procheTitle')}</Text>
-              <Text style={styles.modeDesc}>{t('locked.procheHint')}</Text>
+            <View
+              style={[styles.startRow, styles.modeCardLocked]}
+              accessible
+              accessibilityState={{ disabled: true }}
+              accessibilityLabel={`${t('subject.procheTitle')}. ${t('locked.procheHint')}`}
+            >
+              <IconDisc name="close" size={48} style={styles.lockedFade} />
+              <View style={styles.modeText}>
+                <Text style={[styles.modeTitle, styles.lockedFade]}>{t('subject.procheTitle')}</Text>
+                <Text style={styles.startRowDesc}>{t('locked.procheHint')}</Text>
+              </View>
             </View>
-          </View>
           )}
 
           {childProfiles.length > 0 && (
-            <Pressable style={styles.historyBtn} onPress={goToHistory}>
+            <Pressable
+              onPress={goToHistory}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.historyLink, pressed && { opacity: 0.6 }]}
+            >
               <Text style={styles.historyBtnText}>
-                📊 {t('subject.history')} ({childProfiles.length})
+                {t('subject.history')} ({childProfiles.length})  ›
               </Text>
             </Pressable>
           )}
         </View>
-      </View>
+      </TabScrollView>
     );
   }
 
@@ -395,37 +422,42 @@ export default function QuizScreen() {
   //  PHASE: proche_mode (il répond / je le décris)
   // ─────────────────────────────────────────────
   if (phase === 'proche_mode') {
-    return (
-      <View style={styles.selectContainer}>
-        <View style={styles.selectInner}>
-          <Pressable onPress={reset} style={styles.backLink}>
-            <Text style={styles.backLinkText}>‹ {t('common.back')}</Text>
-          </Pressable>
-          <Text style={styles.selectTitle}>{t('proche.title')}</Text>
-          <Text style={styles.selectSub}>{t('proche.subtitle')}</Text>
-
-          <Pressable
-            style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
-            onPress={() => selectSubject('proche-self')}
-          >
-            <Text style={styles.modeEmoji}>🗣️</Text>
-            <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>{t('proche.selfTitle')}</Text>
-              <Text style={styles.modeDesc}>{t('proche.selfDesc')}</Text>
-            </View>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
-            onPress={() => selectSubject('proche-obs')}
-          >
-            <Text style={styles.modeEmoji}>👀</Text>
-            <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>{t('proche.obsTitle')}</Text>
-              <Text style={styles.modeDesc}>{t('proche.obsDesc')}</Text>
-            </View>
-          </Pressable>
+    const choice = (icon: AppIconName, title: string, desc: string, subject: QuizSubject) => (
+      <Pressable
+        onPress={() => { hapticLight(); selectSubject(subject); }}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${desc}`}
+        style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
+      >
+        <IconDisc name={icon} size={56} style={styles.modeIcon} />
+        <View style={styles.modeText}>
+          <Text style={styles.modeTitle}>{title}</Text>
+          <Text style={styles.modeDesc}>{desc}</Text>
         </View>
+      </Pressable>
+    );
+    return (
+      <View style={styles.narrowContainer}>
+        <View style={styles.quizTopBar}>
+          <Pressable
+            onPress={reset}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={styles.quizBackBtn}
+          >
+            <Text style={styles.quizBackBtnText}>‹</Text>
+          </Pressable>
+          {subjectTitle('close', t('subject.procheTitle'))}
+          <View style={styles.quizBackBtn} />
+        </View>
+        <TabScrollView style={styles.scrollFlex} contentContainerStyle={[styles.startContent, styles.choiceContent]}>
+          <View style={styles.startInner}>
+            <Text style={styles.startTitle} accessibilityRole="header">{t('proche.title')}</Text>
+            <Text style={styles.startSub}>{t('proche.subtitle')}</Text>
+            {choice('answers', t('proche.selfTitle'), t('proche.selfDesc'), 'proche-self')}
+            {choice('observe', t('proche.obsTitle'), t('proche.obsDesc'), 'proche-obs')}
+          </View>
+        </TabScrollView>
       </View>
     );
   }
@@ -437,7 +469,7 @@ export default function QuizScreen() {
     return (
       <View style={styles.selectContainer}>
         <View style={styles.selectInner}>
-          <Text style={styles.modeEmoji}>👥</Text>
+          <IconDisc name="close" size={88} style={styles.introIcon} />
           <Text style={styles.selectTitle}>{t('second.introTitle')}</Text>
           <Text style={styles.selectSub}>{t('second.introBody')}</Text>
           <Pressable
@@ -465,10 +497,10 @@ export default function QuizScreen() {
           <Pressable onPress={leaveSecondOpinion} style={styles.quizBackBtn}>
             <Text style={styles.quizBackBtnText}>‹</Text>
           </Pressable>
-          <Text style={styles.quizTopBarTitle}>{t('subject.headerProche')}</Text>
+          {subjectTitle('close', t('subject.procheTitle'))}
           <View style={styles.quizBackBtn} />
         </View>
-        <ScrollView
+        <TabScrollView
           style={styles.scrollFlex}
           contentContainerStyle={styles.narrowScroll}
           showsVerticalScrollIndicator={false}
@@ -495,7 +527,7 @@ export default function QuizScreen() {
               </Pressable>
             </View>
           </View>
-        </ScrollView>
+        </TabScrollView>
       </View>
     );
   }
@@ -510,7 +542,7 @@ export default function QuizScreen() {
     return (
       <View style={styles.selectContainer}>
         <View style={styles.selectInner}>
-          <Text style={styles.modeEmoji}>👥</Text>
+          <IconDisc name="close" size={88} style={styles.introIcon} />
           <Text style={styles.selectTitle}>{t('cross.introTitle')}</Text>
           <Text style={styles.selectSub}>{t('cross.introBody')}</Text>
           <Pressable
@@ -588,12 +620,12 @@ export default function QuizScreen() {
     }
   };
 
-  const subjectLabel =
+  const subjectHeader =
     subject === 'self'
-      ? t('subject.headerSelf')
+      ? subjectTitle('self', t('subject.selfTitle'))
       : (subject === 'proche-self' || subject === 'proche-obs')
-        ? t('subject.headerProche')
-        : t('subject.headerChild');
+        ? subjectTitle('close', t('subject.procheTitle'))
+        : subjectTitle('child', t('subject.childTitle'));
 
   // The most likely types take more room as the answers come in (no legend).
   const barSection = (
@@ -607,7 +639,7 @@ export default function QuizScreen() {
       <Pressable onPress={handleBack} style={styles.quizBackBtn}>
         <Text style={styles.quizBackBtnText}>‹</Text>
       </Pressable>
-      <Text style={styles.quizTopBarTitle}>{subjectLabel}</Text>
+      {subjectHeader}
       <View style={styles.quizBackBtn} />
     </View>
   );
@@ -803,6 +835,7 @@ export default function QuizScreen() {
             onPress={() => { hapticLight(); startCross(); }}
             style={({ pressed }) => [styles.secondCta, pressed && { opacity: 0.85 }]}
           >
+            <IconDisc name="close" size={44} />
             <View style={{ flex: 1 }}>
               <Text style={styles.secondCtaText}>{t('cross.cta')}</Text>
               <Text style={styles.secondCtaHint}>{t('cross.ctaHint')}</Text>
@@ -817,6 +850,7 @@ export default function QuizScreen() {
             onPress={() => { hapticLight(); startSecondOpinion(); }}
             style={({ pressed }) => [styles.secondCta, pressed && { opacity: 0.85 }]}
           >
+            <IconDisc name="observe" size={44} />
             <View style={{ flex: 1 }}>
               <Text style={styles.secondCtaText}>{t('second.cta')}</Text>
               <Text style={styles.secondCtaHint}>{t('second.ctaHint')}</Text>
@@ -838,7 +872,7 @@ export default function QuizScreen() {
         {topBar}
         {progressBar}
         {barSection}
-        <ScrollView
+        <TabScrollView
           ref={resultScrollRef}
           style={styles.scrollFlex}
           contentContainerStyle={styles.scrollContent}
@@ -846,7 +880,7 @@ export default function QuizScreen() {
           scrollEnabled={!gridDragging}
         >
           {mainContent}
-        </ScrollView>
+        </TabScrollView>
       </View>
     );
   }
@@ -857,7 +891,7 @@ export default function QuizScreen() {
       <View style={styles.narrowContainer}>
         {topBar}
         {progressBar}
-        <ScrollView
+        <TabScrollView
           // Its own scroll view (key): the result opens at the top, not at
           // the scroll position of the last question page.
           key="questions"
@@ -870,7 +904,7 @@ export default function QuizScreen() {
         >
           <View style={styles.barSticky}>{barSection}</View>
           <View style={styles.questionArea}>{mainContent}</View>
-        </ScrollView>
+        </TabScrollView>
       </View>
     );
   }
@@ -879,7 +913,7 @@ export default function QuizScreen() {
     <View style={styles.narrowContainer}>
       {topBar}
       {progressBar}
-      <ScrollView
+      <TabScrollView
         ref={resultScrollRef}
         style={styles.scrollFlex}
         contentContainerStyle={styles.narrowScroll}
@@ -887,7 +921,7 @@ export default function QuizScreen() {
       >
         {barSection}
         <View style={styles.questionArea}>{mainContent}</View>
-      </ScrollView>
+      </TabScrollView>
     </View>
   );
 }
@@ -917,7 +951,7 @@ function SaveProfileScreen({
   const canSave = (selectedExisting || name.trim().length > 0) && !saving;
 
   return (
-    <ScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
+    <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
         <Pressable onPress={onCancel} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
@@ -996,7 +1030,7 @@ function SaveProfileScreen({
       <Pressable onPress={onCancel} style={styles.skipBtn}>
         <Text style={styles.skipBtnText}>{t('common.cancel')}</Text>
       </Pressable>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -1008,7 +1042,7 @@ function HistoryScreen({ profiles, onBack, onDelete }: { profiles: ChildProfile[
   const { t, locale } = useT();
   const dateLocale = locale === 'en' ? 'en-US' : 'fr-FR';
   return (
-    <ScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
+    <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
         <Pressable onPress={onBack} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
@@ -1079,7 +1113,7 @@ function HistoryScreen({ profiles, onBack, onDelete }: { profiles: ChildProfile[
           </View>
         ))
       )}
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -1104,7 +1138,7 @@ function CrossResultScreen({ first, other, combined, onSave, onDone }: {
   // Hesitant combined view: two leads, as on the result screen that follows.
   const hesitant = isTwoTracks(combined.insightKind);
   return (
-    <ScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
+    <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
         <Pressable onPress={onDone} style={styles.quizBackBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
           <Text style={styles.quizBackBtnText}>‹</Text>
@@ -1166,7 +1200,7 @@ function CrossResultScreen({ first, other, combined, onSave, onDone }: {
       <Pressable onPress={onDone} style={styles.skipBtn}>
         <Text style={styles.skipBtnText}>{t('cross.done')}</Text>
       </Pressable>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -1174,7 +1208,7 @@ function SecondResultScreen({ sr, onDone }: { sr: SecondOpinionResult; onDone: (
   const { t, locale } = useT();
   const agree = sr.agree;
   return (
-    <ScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
+    <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
         <Pressable onPress={onDone} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
@@ -1223,7 +1257,7 @@ function SecondResultScreen({ sr, onDone }: { sr: SecondOpinionResult; onDone: (
       <Pressable onPress={onDone} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}>
         <Text style={styles.saveBtnText}>{t('second.done')}</Text>
       </Pressable>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
@@ -1242,31 +1276,55 @@ const styles = StyleSheet.create({
     textAlign: 'center', marginBottom: spacing.sm,
   },
   selectSub: {
-    fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted,
-    textAlign: 'center', marginBottom: spacing.xl, lineHeight: 21,
+    fontFamily: fonts.sans, fontSize: 15, color: colors.textSoft,
+    textAlign: 'center', marginBottom: spacing.xl, lineHeight: 22,
   },
   modeCard: {
     flexDirection: 'row', alignItems: 'center', width: '100%',
     padding: spacing.lg, backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    marginBottom: spacing.md,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.subtle12,
+    marginBottom: 12,
   },
   modeCardPressed: { borderColor: colors.accent, backgroundColor: colors.bgLight },
-  modeEmoji: { fontSize: 32, marginRight: spacing.lg },
+  modeIcon: { marginRight: spacing.md },
+  introIcon: { marginBottom: spacing.lg },
   modeText: { flex: 1 },
   modeTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, marginBottom: 2 },
-  modeDesc: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
+  modeDesc: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft },
 
-  backLink: {
-    alignSelf: 'flex-start', marginBottom: spacing.md, padding: spacing.xs,
-  },
-  backLinkText: { fontFamily: fonts.sans, fontSize: 14, color: colors.accentText },
 
-  historyBtn: {
-    marginTop: spacing.lg, padding: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border, width: '100%', alignItems: 'center',
+  // First screen
+  startScreen: { flex: 1, backgroundColor: colors.bg },
+  startContent: {
+    flexGrow: 1, justifyContent: 'center',
+    paddingTop: 72, paddingHorizontal: spacing.md, paddingBottom: spacing.lg,
   },
+  choiceContent: { paddingTop: 0 },
+  startInner: { width: '100%', maxWidth: 480, alignSelf: 'center', alignItems: 'center' },
+  startTitle: {
+    fontFamily: fonts.serif, fontSize: 28, lineHeight: 36, color: colors.text,
+    textAlign: 'center', marginTop: spacing.lg,
+  },
+  startSub: {
+    fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.textSoft,
+    textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: spacing.sm,
+  },
+  tiles: { flexDirection: 'row', gap: 12, width: '100%' },
+  tile: {
+    flex: 1, padding: spacing.md, borderRadius: radius.lg, overflow: 'hidden',
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.subtle12,
+  },
+  tilePressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  tileTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 27, color: colors.text, marginTop: spacing.lg },
+  tileDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, marginTop: 4 },
+  startRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', marginTop: 12,
+    paddingVertical: 14, paddingHorizontal: spacing.md, borderRadius: radius.lg,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.subtle12,
+  },
+  startRowDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
+  startRowArrow: { fontFamily: fonts.sans, fontSize: 24, color: colors.textMuted },
+  historyLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.sm },
   historyBtnText: { fontFamily: fonts.sans, fontSize: 13, color: colors.accentText, fontWeight: '600' },
 
   // Narrow
@@ -1285,6 +1343,7 @@ const styles = StyleSheet.create({
   },
   quizBackBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   quizBackBtnText: { fontFamily: fonts.sans, fontSize: 28, color: colors.text, lineHeight: 32 },
+  subjectTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   quizTopBarTitle: { fontFamily: fonts.serif, fontSize: 16, color: colors.text },
 
   // Progress

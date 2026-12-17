@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { trackScreen, auth, loadFamily, type Family } from '../../constants/firebase';
+import { trackScreen, auth, loadFamily, type Family, type FamilyMember } from '../../constants/firebase';
 import {
   View,
   Text,
   ScrollView,
   Pressable,
+  Animated,
+  AccessibilityInfo,
   StyleSheet,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,20 +17,12 @@ import { DUO_DATA_EN, DUO_PAIRS_CONTEXT_EN } from '../../i18n/duo_en';
 import { DUO_PARENT_VIEW_EN, DUO_PEERS_VIEW_EN } from '../../i18n/duo_views_en';
 import { useT } from '../../i18n';
 import { withLevelGate } from '../../components/LockedFeature';
-
-// ── Type metadata ──────────────────────────────────────────────
-const TYPE_COLORS = [
-  '#7b8e6e', '#c0713a', '#d4a03c', '#8b6ca7',
-  '#5b8a9a', '#6b7b8e', '#d4853c', '#9b4a4a', '#7a9a7b',
-];
-const TYPE_NAMES_FR = [
-  'Perfectionniste', 'Altruiste', 'Battant', 'Romantique',
-  'Observateur', 'Loyaliste', 'Épicurien', 'Chef', 'Médiateur',
-];
-const TYPE_NAMES_EN = [
-  'Reformer', 'Helper', 'Achiever', 'Individualist',
-  'Investigator', 'Loyalist', 'Enthusiast', 'Challenger', 'Peacemaker',
-];
+import TabScrollView from '../../components/TabScrollView';
+import { IconDisc, type AppIconName } from '../../components/AppIcon';
+import TypeWheel, { WHEEL_ROW, WHEEL_HEIGHT } from '../../components/TypeWheel';
+import { typeColor } from '../../constants/data';
+import { shortTypeName } from '../../constants/typeNames';
+import { hapticLight } from '../../utils/haptics';
 
 // ── Role ───────────────────────────────────────────────────────
 // 2 roles only: 'adulte' and 'enfant'. The 'enfant' bucket covers the
@@ -41,103 +35,48 @@ function deriveContext(roleA: ProfileRole, roleB: ProfileRole): DuoContext {
   return 'adulte';
 }
 
-// ── Flat section ───────────────────────────────────────────────
-function FlatSection({
-  emoji,
-  title,
-  body,
-  colorA,
-}: {
-  emoji: string;
-  title: string;
-  body: string;
-  colorA: string;
+// ── Section of the result ──────────────────────────────────────
+function Section({ icon, title, body, color }: {
+  icon: AppIconName; title: string; body: string; color: string;
 }) {
   return (
-    <View style={fsStyles.wrap}>
-      <View style={fsStyles.headerRow}>
-        <View style={[fsStyles.pill, { backgroundColor: colorA + '25' }]}>
-          <Text style={fsStyles.pillEmoji}>{emoji}</Text>
-        </View>
-        <Text style={fsStyles.title}>{title}</Text>
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <IconDisc name={icon} size={36} tint={color} />
+        <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
       </View>
-      <Text style={fsStyles.body}>{body}</Text>
+      <Text style={styles.sectionBody}>{body}</Text>
     </View>
   );
 }
 
-const fsStyles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 0.5,
-    borderBottomColor: colors.border,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  pill: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  pillEmoji: {
-    fontSize: 17,
-  },
-  title: {
-    flex: 1,
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  body: {
-    fontFamily: fonts.sans,
-    fontSize: 15,
-    lineHeight: 24,
-    color: colors.textSoft,
-    paddingLeft: 34 + spacing.sm,
-  },
-});
-
-// ── Role selector strip ────────────────────────────────────────
-function RoleStrip({
-  value,
-  onChange,
-  typeColor,
-  roleLabels,
-}: {
-  value: ProfileRole;
-  onChange: (r: ProfileRole) => void;
-  typeColor: string;
-  roleLabels: Record<ProfileRole, string>;
+// ── Adult / child, above each wheel ────────────────────────────
+const ROLES: ProfileRole[] = ['adulte', 'enfant'];
+function RoleSwitch({ value, onChange, label }: {
+  value: ProfileRole; onChange: (r: ProfileRole) => void; label: string;
 }) {
-  const roles: ProfileRole[] = ['adulte', 'enfant'];
+  const { t } = useT();
   return (
-    <View style={roleStyles.strip}>
-      {roles.map(r => {
-        const active = value === r;
+    <View style={styles.roles}>
+      {ROLES.map((r) => {
+        const on = value === r;
+        const name = t(r === 'adulte' ? 'duo.roleAdulte' : 'duo.roleEnfant');
         return (
           <Pressable
             key={r}
-            style={[
-              roleStyles.pill,
-              active && { backgroundColor: typeColor, borderColor: typeColor },
-            ]}
-            onPress={() => onChange(r)}
+            onPress={() => { if (!on) { hapticLight(); onChange(r); } }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${label}, ${name}`}
+            style={[styles.role, on && styles.roleOn]}
           >
             <Text
-              style={[roleStyles.label, active && { color: colors.white }]}
+              style={[styles.roleText, on && { color: colors.white }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
             >
-              {roleLabels[r]}
+              {name}
             </Text>
           </Pressable>
         );
@@ -146,131 +85,12 @@ function RoleStrip({
   );
 }
 
-const roleStyles = StyleSheet.create({
-  strip: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 4,
-    marginBottom: spacing.sm,
-  },
-  pill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  label: {
-    fontFamily: fonts.sans,
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-});
-
-// ── 3×3 type grid ──────────────────────────────────────────────
-function TypeGrid({
-  selected,
-  onSelect,
-  label,
-  typeNames,
-}: {
-  selected: number | null;
-  onSelect: (t: number) => void;
-  label: string;
-  typeNames: string[];
-}) {
-  return (
-    <View style={gridStyles.container}>
-      <Text style={gridStyles.label}>{label}</Text>
-      <View style={gridStyles.grid}>
-        {Array.from({ length: 9 }, (_, i) => {
-          const t = i + 1;
-          const isSel = selected === t;
-          const col = TYPE_COLORS[i];
-          return (
-            <Pressable
-              key={t}
-              style={({ pressed }) => [
-                gridStyles.cell,
-                { borderColor: col },
-                isSel && { backgroundColor: col },
-                pressed && { opacity: 0.75 },
-              ]}
-              onPress={() => onSelect(t)}
-            >
-              <Text style={[gridStyles.num, { color: isSel ? colors.white : col }]}>
-                {t}
-              </Text>
-              <Text
-                style={[gridStyles.short, { color: isSel ? colors.white : colors.textMuted }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-              >
-                {typeNames[i]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const gridStyles = StyleSheet.create({
-  container: { flex: 1 },
-  label: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    fontWeight: '700',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  cell: {
-    width: '30%',
-    aspectRatio: 1.1,
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    paddingHorizontal: 2,
-  },
-  num: {
-    fontFamily: fonts.sans,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  short: {
-    fontFamily: fonts.sans,
-    fontSize: 10,
-    textAlign: 'center',
-    marginTop: 1,
-  },
-});
-
 // Opens at its level (constants/levels.ts); before that, what opens it.
 export default withLevelGate('duo', DuoScreen);
 
 function DuoScreen() {
   const { t, locale } = useT();
   const isEn = locale === 'en';
-  const TYPE_NAMES = isEn ? TYPE_NAMES_EN : TYPE_NAMES_FR;
-  const ROLE_LABELS: Record<ProfileRole, string> = {
-    adulte: t('duo.roleAdulte'),
-    enfant: t('duo.roleEnfant'),
-  };
 
   useEffect(() => { trackScreen('duo').catch(() => {}); }, []);
 
@@ -278,11 +98,15 @@ function DuoScreen() {
   // probable dans une app destinée aux parents.
   const [roleA, setRoleA] = useState<ProfileRole>('adulte');
   const [roleB, setRoleB] = useState<ProfileRole>('enfant');
-  const [typeA, setTypeA] = useState<number | null>(null);
-  const [typeB, setTypeB] = useState<number | null>(null);
+  // The wheels always show a pair, so there is always something to read:
+  // yours with your first saved person as soon as the family is known.
+  const [typeA, setTypeA] = useState(1);
+  const [typeB, setTypeB] = useState(2);
+  const touched = useRef(false);
+  const onTouch = () => { touched.current = true; };
+  const [turn, setTurn] = useState(0);   // +1 each time a pair is asked for
 
-  // "Moi ↔ enfant" quick-fill shortcuts from saved profiles (free comparison
-  // via the grids below is unchanged).
+  // "Moi ↔ enfant" shortcuts from saved profiles.
   const [family, setFamily] = useState<Family | null>(null);
   useFocusEffect(
     useCallback(() => {
@@ -290,14 +114,48 @@ function DuoScreen() {
       if (uid) loadFamily(uid).then(setFamily).catch(() => {});
     }, []),
   );
-  const quickPairs = (family?.self?.type != null)
-    ? [...family.adults, ...family.children].filter((c) => c.type != null)
-    : [];
+  const self = family?.self?.type != null ? family.self : null;
+  const others = family ? [...family.children, ...family.adults].filter((c) => c.type != null) : [];
+  const quickPairs = self ? others : [];
+
+  const showOnRight = (c: FamilyMember) => {
+    setRoleB(c.kind === 'adult' ? 'adulte' : 'enfant');
+    setTypeB(c.type!);
+    setTurn((n) => n + 1);
+  };
+  const showPair = (c: FamilyMember) => {
+    setRoleA('adulte');
+    setTypeA(self!.type!);
+    showOnRight(c);
+  };
+  useEffect(() => {
+    if (touched.current) return;
+    // Only your child saved so far: they are on the right, you turn the left.
+    if (self) setTypeA(self.type!);
+    if (others.length) showOnRight(others[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [family]);
+
+  // Any choice of yours: a family read later must not move the wheels.
+  const choose = <T,>(set: (v: T) => void) => (v: T) => { touched.current = true; set(v); };
+  const swap = () => {
+    touched.current = true;
+    hapticLight();
+    setTypeA(typeB); setTypeB(typeA);
+    setRoleA(roleB); setRoleB(roleA);
+    setTurn((n) => n + 1);
+    AccessibilityInfo.announceForAccessibilityWithOptions(
+      `${shortTypeName(typeB, locale)}, ${shortTypeName(typeA, locale)}`, { queue: true });
+  };
 
   const context = deriveContext(roleA, roleB);
-  const pairFr = typeA && typeB ? getDuoPair(typeA, typeB) : null;
-  const pairKey = typeA && typeB ? `${typeA}-${typeB}` : '';
-  const pairEn = isEn && pairKey ? DUO_DATA_EN[pairKey] : null;
+  // The parent-child texts are written parent first, whichever wheel the
+  // parent is on.
+  const parentOnRight = context === 'enfant' && roleA === 'enfant';
+  const [first, second] = parentOnRight ? [typeB, typeA] : [typeA, typeB];
+  const pairFr = getDuoPair(first, second);
+  const pairKey = `${first}-${second}`;
+  const pairEn = isEn ? DUO_DATA_EN[pairKey] : null;
 
   // ── Locale-aware base pair: prefer EN, fall back to FR field-by-field ──
   const pair = pairFr ? {
@@ -351,14 +209,7 @@ function DuoScreen() {
   const parentChallenge = perspectiveView?.parentChallenge ?? '';
 
   // For 'pairs' context, peer-peer tip — locale-aware
-  const pairsText = (typeA && typeB)
-    ? (
-        (isEn && DUO_PAIRS_CONTEXT_EN[`${typeA}-${typeB}`]) ||
-        DUO_PAIRS_CONTEXT[`${typeA}-${typeB}`] ||
-        pair?.conseil ||
-        ''
-      )
-    : '';
+  const pairsText = (isEn && DUO_PAIRS_CONTEXT_EN[pairKey]) || DUO_PAIRS_CONTEXT[pairKey] || pair?.conseil || '';
 
   const contextBodyText = (ctx: DuoContext): string => {
     if (!pair) return '';
@@ -366,386 +217,218 @@ function DuoScreen() {
     return pair.contexte[ctx as Exclude<DuoContext, 'pairs'>] ?? '';
   };
 
-  // Use the parent-perspective layout for parent-child context (now translated in EN too).
-  const useParentChildLayout = context === 'enfant';
-
   const contextLabelText =
     context === 'pairs'  ? t('duo.contextPairs')  :
     context === 'enfant' ? t('duo.contextEnfant') :
                            t('duo.contextAdulte');
 
-  const colorA = typeA ? TYPE_COLORS[typeA - 1] : colors.accent;
-  const colorB = typeB ? TYPE_COLORS[typeB - 1] : colors.accentLight;
+  // In the order of the texts (parent first), not of the wheels.
+  const colorA = typeColor(first);
+  const colorB = typeColor(second);
+
+  // A new pair fades in: the text below is seen to change.
+  const [fade] = useState(() => new Animated.Value(1));
+  const shownPair = `${pairKey} ${context}`;
+  useEffect(() => {
+    fade.setValue(0.2);
+    Animated.timing(fade, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [shownPair, fade]);
 
   return (
-    <View style={styles.screen}>
-      {/* ── Title bar ── */}
+    <TabScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.titleBar}>
-        <Text style={styles.screenTitle}>{t('duo.title')}</Text>
+        <Text style={styles.screenTitle} accessibilityRole="header">{t('duo.title')}</Text>
         <Text style={styles.screenSub}>{t('duo.subtitle')}</Text>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Quick-fill shortcuts (Me ↔ child) from saved profiles ── */}
-        {quickPairs.length > 0 && (
-          <View style={styles.shortcutsRow}>
-            <Text style={styles.shortcutsLabel}>{t('duo.shortcuts')}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.shortcutsChips}
-            >
-              {quickPairs.map((c) => (
-                <Pressable
-                  key={c.id}
-                  onPress={() => {
-                    setRoleA('adulte');
-                    setTypeA(family!.self!.type!);
-                    setRoleB(c.kind === 'adult' ? 'adulte' : 'enfant');
-                    setTypeB(c.type!);
-                  }}
-                  style={({ pressed }) => [styles.shortcutChip, pressed && { opacity: 0.7 }]}
-                >
-                  <Text style={styles.shortcutChipText}>{t('family.me')} ↔ {c.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        )}
+      {/* ── Your saved people, in one tap ── */}
+      {quickPairs.length > 0 && (
+        <ScrollView
+          horizontal
+          scrollsToTop={false}
+          showsHorizontalScrollIndicator={false}
+          style={styles.shortcuts}
+          contentContainerStyle={styles.shortcutsRow}
+        >
+          {quickPairs.map((c) => {
+            const roleOf = c.kind === 'adult' ? 'adulte' : 'enfant';
+            const on = typeA === self!.type && typeB === c.type && roleA === 'adulte' && roleB === roleOf;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => { touched.current = true; hapticLight(); showPair(c); }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${t('family.me')}, ${c.name}`}
+                style={({ pressed }) => [styles.shortcut, on && styles.shortcutOn, pressed && { opacity: 0.7 }]}
+              >
+                <View style={[styles.miniDisc, { backgroundColor: typeColor(self!.type!) }]}>
+                  <Text style={styles.miniNum} maxFontSizeMultiplier={1.3}>{self!.type}</Text>
+                </View>
+                <View style={[styles.miniDisc, styles.miniOver, { backgroundColor: typeColor(c.type!) }]}>
+                  <Text style={styles.miniNum} maxFontSizeMultiplier={1.3}>{c.type}</Text>
+                </View>
+                <Text style={styles.shortcutText}>{t('family.me')} ↔ {c.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
-        {/* ── Selectors ── */}
-        <View style={styles.selectorsRow}>
-
-          {/* Profil A */}
-          <View style={styles.selectorBlock}>
-            <RoleStrip value={roleA} onChange={setRoleA} typeColor={colorA} roleLabels={ROLE_LABELS} />
-            <TypeGrid selected={typeA} onSelect={setTypeA} label={t('duo.profileA')} typeNames={TYPE_NAMES} />
-          </View>
-
-          {/* VS */}
-          <View style={styles.vsCol}>
-            <View style={[styles.vsBadge, !!(typeA && typeB) && { borderColor: colorA }]}>
-              <Text style={styles.vsText}>VS</Text>
-            </View>
-          </View>
-
-          {/* Profil B */}
-          <View style={styles.selectorBlock}>
-            <RoleStrip value={roleB} onChange={setRoleB} typeColor={colorB} roleLabels={ROLE_LABELS} />
-            <TypeGrid selected={typeB} onSelect={setTypeB} label={t('duo.profileB')} typeNames={TYPE_NAMES} />
-          </View>
+      {/* ── The two wheels ── */}
+      <View style={styles.wheelsCard}>
+        <View style={styles.rolesRow}>
+          <RoleSwitch value={roleA} onChange={choose(setRoleA)} label={t('duo.profileA')} />
+          <View style={styles.middle} />
+          <RoleSwitch value={roleB} onChange={choose(setRoleB)} label={t('duo.profileB')} />
         </View>
-
-        {/* ── Context label ── */}
-        {(typeA || typeB) && (
-          <View style={styles.contextBanner}>
-            <Text style={styles.contextBannerText}>{contextLabelText}</Text>
-          </View>
-        )}
-
-        {/* ── Result ── */}
-        {pair ? (
-          <View style={styles.resultCard}>
-            {/* Header gradient */}
-            <LinearGradient
-              colors={[colorA + '40', colorB + '28']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.resultHeader}
+        <View style={styles.wheels}>
+          <View style={styles.window} pointerEvents="none" />
+          <TypeWheel side="left" turn={turn} onTouch={onTouch} value={typeA} onChange={choose(setTypeA)} label={t('duo.profileA')} />
+          <View style={styles.middle}>
+            <Pressable
+              onPress={swap}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t('duo.swap')}
+              style={({ pressed }) => [styles.swap, pressed && { opacity: 0.7 }]}
             >
-              <View style={styles.resultTypeRow}>
-                <View style={styles.resultTypePill}>
-                  <View style={[styles.typeDot, { backgroundColor: colorA }]}>
-                    <Text style={styles.typeDotNum}>{typeA}</Text>
-                  </View>
-                  <View style={styles.resultTypeMeta}>
-                    <Text style={styles.resultTypeLabel}>{t('duo.typePrefix')} {typeA}</Text>
-                    <Text style={styles.resultTypeName}>{TYPE_NAMES[typeA! - 1]}</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.arrowChar}>⟷</Text>
-
-                <View style={[styles.resultTypePill, { justifyContent: 'flex-end' }]}>
-                  <View style={styles.resultTypeMeta}>
-                    <Text style={[styles.resultTypeLabel, { textAlign: 'right' }]}>{t('duo.typePrefix')} {typeB}</Text>
-                    <Text style={[styles.resultTypeName, { textAlign: 'right' }]}>{TYPE_NAMES[typeB! - 1]}</Text>
-                  </View>
-                  <View style={[styles.typeDot, { backgroundColor: colorB }]}>
-                    <Text style={styles.typeDotNum}>{typeB}</Text>
-                  </View>
-                </View>
-              </View>
-            </LinearGradient>
-
-            {/* Flat sections — perspective-aware */}
-            <FlatSection
-              emoji="✨"
-              title={
-                context === 'pairs'  ? t('duo.sectionStrengthsPairs')  :
-                context === 'enfant' ? t('duo.sectionStrengthsEnfant') :
-                                       t('duo.sectionStrengthsAdulte')
-              }
-              body={pointsForts}
-              colorA={colorA}
-            />
-            <FlatSection
-              emoji="⚠️"
-              title={
-                context === 'pairs'  ? t('duo.sectionFrictionPairs')  :
-                context === 'enfant' ? t('duo.sectionFrictionEnfant') :
-                                       t('duo.sectionFrictionAdulte')
-              }
-              body={vigilances}
-              colorA={'#d4a03c'}
-            />
-            {/* Middle sections — parent-child layout is FR-only (relies on
-                DUO_PARENT_VIEW). In EN we fall back to the symmetric layout. */}
-            {useParentChildLayout ? (
-              <>
-                <FlatSection
-                  emoji="🌱"
-                  title={t('duo.sectionSupport')}
-                  body={parentSoutien}
-                  colorA={colorA}
-                />
-                <FlatSection
-                  emoji="🪞"
-                  title={t('duo.sectionChallenge')}
-                  body={parentChallenge}
-                  colorA={colorB}
-                />
-              </>
-            ) : (
-              <>
-                <FlatSection
-                  emoji="🤲"
-                  title={t('duo.sectionAportsAtoB', { a: typeA, b: typeB })}
-                  body={pair.aApporte}
-                  colorA={colorA}
-                />
-                <FlatSection
-                  emoji="🎁"
-                  title={t('duo.sectionAportsBtoA', { a: typeA, b: typeB })}
-                  body={pair.bApporte}
-                  colorA={colorB}
-                />
-              </>
-            )}
-            <FlatSection
-              emoji="💡"
-              title={
-                context === 'pairs'  ? t('duo.sectionAdvicePairs')  :
-                context === 'enfant' ? t('duo.sectionAdviceEnfant') :
-                                       t('duo.sectionAdviceAdulte')
-              }
-              body={conseil}
-              colorA={colorA}
-            />
-            <FlatSection
-              emoji="🔍"
-              title={t('duo.sectionContext')}
-              body={contextBodyText(context)}
-              colorA={colorA}
-            />
+              <Text style={styles.swapText} maxFontSizeMultiplier={1.3}>⇄</Text>
+            </Pressable>
           </View>
-        ) : (
-          /* Empty state */
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyEmoji}>◎</Text>
-            <Text style={styles.emptyTitle}>{t('duo.emptyTitle')}</Text>
-            <Text style={styles.emptyDesc}>{t('duo.emptyDesc')}</Text>
-          </View>
-        )}
-      </ScrollView>
-    </View>
+          <TypeWheel side="right" turn={turn} onTouch={onTouch} value={typeB} onChange={choose(setTypeB)} label={t('duo.profileB')} />
+        </View>
+      </View>
+
+      {/* ── What happens between them ── */}
+      {pair && (
+        <Animated.View style={[styles.resultCard, { opacity: fade }]}>
+          <LinearGradient
+            colors={[colorA + '66', colorB + '66']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.resultHeader}
+          >
+            <Text style={styles.resultTitle} accessibilityRole="header">
+              {first} {shortTypeName(first, locale)}  ×  {second} {shortTypeName(second, locale)}
+            </Text>
+            <Text style={styles.resultContext}>{contextLabelText}</Text>
+          </LinearGradient>
+
+          <Section
+            icon="spark"
+            title={
+              context === 'pairs'  ? t('duo.sectionStrengthsPairs')  :
+              context === 'enfant' ? t('duo.sectionStrengthsEnfant') :
+                                     t('duo.sectionStrengthsAdulte')
+            }
+            body={pointsForts}
+            color={colorA}
+          />
+          <Section
+            icon="care"
+            title={
+              context === 'pairs'  ? t('duo.sectionFrictionPairs')  :
+              context === 'enfant' ? t('duo.sectionFrictionEnfant') :
+                                     t('duo.sectionFrictionAdulte')
+            }
+            body={vigilances}
+            color={colorB}
+          />
+          {context === 'enfant' ? (
+            <>
+              <Section icon="sprout" title={t('duo.sectionSupport')} body={parentSoutien} color={colorA} />
+              <Section icon="self" title={t('duo.sectionChallenge')} body={parentChallenge} color={colorB} />
+            </>
+          ) : (
+            <>
+              <Section icon="gift" title={t('duo.sectionAportsAtoB', { a: typeA, b: typeB })} body={pair.aApporte} color={colorA} />
+              <Section icon="gift" title={t('duo.sectionAportsBtoA', { a: typeA, b: typeB })} body={pair.bApporte} color={colorB} />
+            </>
+          )}
+          <Section
+            icon="idea"
+            title={
+              context === 'pairs'  ? t('duo.sectionAdvicePairs')  :
+              context === 'enfant' ? t('duo.sectionAdviceEnfant') :
+                                     t('duo.sectionAdviceAdulte')
+            }
+            body={conseil}
+            color={colorA}
+          />
+          <Section icon="search" title={t('duo.sectionContext')} body={contextBodyText(context)} color={colorB} />
+        </Animated.View>
+      )}
+    </TabScrollView>
   );
 }
 
+const MIDDLE_W = 42;
+
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
 
-  titleBar: {
-    paddingTop: spacing.xxl + spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  screenTitle: {
-    fontFamily: fonts.serif,
-    fontSize: 28,
-    color: colors.text,
-  },
-  screenSub: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
+  titleBar: { paddingTop: 56, paddingHorizontal: spacing.sm },
+  screenTitle: { fontFamily: fonts.serif, fontSize: 28, color: colors.text },
+  screenSub: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft, marginTop: 2 },
 
-  scroll: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.xxl + spacing.xl,
-    gap: spacing.md,
+  // ── Saved people ──
+  shortcuts: { marginHorizontal: -spacing.md, flexGrow: 0 },
+  shortcutsRow: { gap: spacing.sm, paddingHorizontal: spacing.md },
+  shortcut: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 44,
+    paddingLeft: 8, paddingRight: 14, borderRadius: 22,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
+  shortcutOn: { borderColor: colors.accent, backgroundColor: colors.accentFill },
+  shortcutText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.text, marginLeft: spacing.sm },
+  miniDisc: {
+    width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: colors.surface,
+  },
+  miniOver: { marginLeft: -8 },
+  miniNum: { fontFamily: fonts.serif, fontSize: 13, color: colors.white },
 
-  // ── Quick-fill shortcuts ──
-  shortcutsRow: {},
-  shortcutsLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
-    color: colors.textMuted, letterSpacing: 0.8, textTransform: 'uppercase',
-    marginBottom: spacing.sm,
+  // ── Wheels ──
+  wheelsCard: {
+    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border,
+    paddingTop: spacing.md, paddingBottom: spacing.sm, paddingHorizontal: 12,
   },
-  shortcutsChips: { flexDirection: 'row', gap: 8, paddingRight: spacing.md },
-  shortcutChip: {
-    paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: radius.full,
-    backgroundColor: colors.accentFill,
-    borderWidth: 1, borderColor: colors.accent,
+  rolesRow: { flexDirection: 'row', alignItems: 'center' },
+  roles: {
+    flex: 1, flexDirection: 'row', padding: 3, borderRadius: 19, backgroundColor: colors.bg,
   },
-  shortcutChipText: {
-    fontFamily: fonts.sans, fontSize: 13, color: colors.accentText, fontWeight: '600',
+  role: { flex: 1, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  roleOn: { backgroundColor: colors.accentStrong },
+  roleText: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: colors.textSoft },
+  wheels: { flexDirection: 'row', alignItems: 'center', height: WHEEL_HEIGHT, marginTop: spacing.sm },
+  // Behind the wheels: where the two chosen types meet.
+  window: {
+    position: 'absolute', left: 0, right: 0, top: (WHEEL_HEIGHT - WHEEL_ROW) / 2 - 2, height: WHEEL_ROW + 4,
+    borderRadius: (WHEEL_ROW + 4) / 2, backgroundColor: colors.subtle06, borderWidth: 1, borderColor: colors.subtle12,
   },
+  middle: { width: MIDDLE_W, alignItems: 'center' },
+  swap: {
+    width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.subtle25,
+  },
+  swapText: { fontSize: 17, lineHeight: 20, color: colors.accentText },
 
-  // ── Selectors ──
-  selectorsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 4,
-  },
-  selectorBlock: {
-    flex: 1,
-  },
-  vsCol: {
-    width: 40,
-    alignItems: 'center',
-    paddingTop: 30,
-  },
-  vsBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vsText: {
-    fontFamily: fonts.sans,
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  },
-
-  // ── Context banner ──
-  contextBanner: {
-    backgroundColor: colors.accentFill,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-  },
-  contextBannerText: {
-    fontFamily: fonts.sans,
-    fontSize: 12,
-    color: colors.accentText,
-    fontWeight: '600',
-  },
-
-  // ── Result card ──
+  // ── Result ──
   resultCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
+    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border,
+    overflow: 'hidden', paddingBottom: spacing.sm,
   },
-  resultHeader: {
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.lg,
-  },
-  resultTypeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  resultTypePill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  typeDot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  typeDotNum: {
-    fontFamily: fonts.sans,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  resultTypeMeta: {
-    flex: 1,
-  },
-  resultTypeLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 10,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  resultTypeName: {
-    fontFamily: fonts.serif,
-    fontSize: 14,
-    color: colors.text,
-    marginTop: 1,
-  },
-  arrowChar: {
-    fontSize: 16,
-    color: colors.textDim,
-    marginHorizontal: 4,
-  },
-
-  // ── Empty state ──
-  emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.xl,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyEmoji: {
-    fontSize: 40,
-    color: colors.textDim,
-    marginBottom: spacing.xs,
-  },
-  emptyTitle: {
-    fontFamily: fonts.serif,
-    fontSize: 18,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  emptyDesc: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
+  resultHeader: { paddingVertical: spacing.md, paddingHorizontal: spacing.md, alignItems: 'center' },
+  resultTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.white, textAlign: 'center' },
+  resultContext: { fontFamily: fonts.sans, fontSize: 13, color: colors.text, marginTop: 2, textAlign: 'center' },
+  section: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
+  sectionTitle: { flex: 1, fontFamily: fonts.serif, fontSize: 17, lineHeight: 23, color: colors.text },
+  sectionBody: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 24, color: colors.textSoft },
 });

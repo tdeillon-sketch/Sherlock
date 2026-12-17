@@ -1,6 +1,6 @@
 # Politique de confidentialité de 5herlock
 
-**Dernière mise à jour : 11 décembre 2026**
+**Dernière mise à jour : 16 décembre 2026**
 
 ---
 

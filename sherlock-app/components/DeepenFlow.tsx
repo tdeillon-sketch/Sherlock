@@ -13,6 +13,7 @@ import { findInstinctStmt } from '../constants/instinctStatements';
 import { isRoundDone, togglePick, type DeepenKind, type DeepenRound } from '../constants/deepen';
 import { useT, getStmtText } from '../i18n';
 import { hapticLight } from '../utils/haptics';
+import TabScrollView from './TabScrollView';
 
 interface Props {
   kind: DeepenKind;
@@ -65,7 +66,7 @@ export default function DeepenFlow({ kind, band, initialRounds, onDone, onCancel
       </View>
       <Text style={styles.caption}>{t('deepen.questionN', { n: index + 1, total: rounds.length })}</Text>
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <TabScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.prompt} accessibilityRole="header">{t(`deepen.prompt.${about}`)}</Text>
         <Text style={styles.hint}>{t('deepen.promptHint')}</Text>
 
@@ -114,7 +115,7 @@ export default function DeepenFlow({ kind, band, initialRounds, onDone, onCancel
             <Text style={styles.navPrimaryText}>{last ? t(`deepen.${kind}.see`) : t('deepen.next')}</Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </TabScrollView>
     </View>
   );
 }

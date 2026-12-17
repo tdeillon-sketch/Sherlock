@@ -1059,7 +1059,7 @@ export const DOSSIERS: Dossier[] = [
         indices: [
           "Cette personne a vu son corps disparaître progressivement à cause d'une maladie incurable.",
           "Plus son corps se figeait, plus il s'est réfugié dans la pensée pure et l'astrophysique.",
-          "Il a écrit son livre le plus célèbre en se forçant à n'utiliser qu'une seule équation, par souci d'élégance.",
+          "Son livre le plus célèbre ne contient qu'une seule équation : on l'avait prévenu que chacune diviserait les ventes par deux.",
           "Astrophysicien britannique atteint de SLA, auteur d'Une brève histoire du temps.",
         ],
         xpValues: [500, 350, 200, 50],
@@ -1098,7 +1098,7 @@ export const FUN_FACTS: Record<string, string> = {
   teresa:         "En 1979, dans sa conférence du prix Nobel de la paix à Oslo, Mère Teresa parlait d'aimer les autres « non pas dans les grandes choses, mais dans les petites choses avec un grand amour ». Cette focalisation sur l'attention donnée plutôt que sur l'impact mesuré est typique du Type 2.",
   oprah:          "En 2004, Oprah Winfrey a fait remettre une voiture, fournie par un constructeur partenaire, à chacune des 276 personnes de son public, choisies parce qu'elles en avaient besoin. Faire de la générosité un moment partagé et spectaculaire : on peut y lire la marque du Type 2.",
   elvis:          "Elvis Presley achetait des Cadillac à des inconnus rencontrés dans la rue. Son besoin compulsif de donner, pour être aimé en retour, est une expression intense du Type 2.",
-  pope_francis:   "Le Pape François lave et embrasse les pieds de prisonniers chaque Jeudi Saint, y compris des femmes et des musulmans. Ce geste de service envers les marginaux est très Type 2.",
+  pope_francis:   "Pour le Jeudi saint, le Pape François allait laver et embrasser les pieds de détenus, de réfugiés ou de personnes handicapées, y compris des femmes et des musulmans. Ce geste de service envers les marginaux est très Type 2.",
 
   // ── Type 3 — Le Battant ──
   obama_barack:   "Barack Obama a écrit lui-même, à la main, l'essentiel du discours de la convention démocrate de 2004 qui l'a révélé au grand public. Il y a travaillé près de deux semaines, souvent au-delà de minuit. Saisir le moment où tous les regards sont tournés vers soi : on peut y lire l'art du Type 3.",

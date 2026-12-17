@@ -35,11 +35,16 @@ export const en = {
 
     // 1 — What this app is for
     introTitle: 'See the other as they are.',
-    introBody: "5herlock helps you understand your child, and your partner, as they are, not as you imagine them. It draws on the Enneagram: nine ways of being in the world, none better than another. Not a label, a map. To see what is happening in the other, and adjust your response.",
+    introBody: "Understand your child, and your partner, through the Enneagram: nine ways of being in the world, none better than another. Not a label, a map.",
 
-    // 2 — What is what (the 4 tabs reuse their names via tabs.*)
-    guideTitle: 'What is what',
-    guideQuizDesc: 'Type yourself, your child or someone close. Then ask a second opinion from someone who knows you well.',
+    // 2 — The parts of the app (the 4 tabs reuse their names via tabs.*)
+    quizShort: 'You, your child or someone close.',
+    quizShortL1: 'You or your child.',
+    profilesShort: 'Your family and the nine types.',
+    duoShort: 'What two profiles bring each other.',
+    gameShort: 'A game to recognize the types.',
+    mapShort: 'Your household as a system.',
+    // "Opens at level n" screens
     guideProfilesDesc: 'Your family and the nine profiles in depth, with concrete keys to support each one.',
     guideDuoDesc: "What two profiles bring each other, and where they clash: parent and child, or couple.",
     guideGameDesc: 'A game to learn to recognize the nine ways of being, through well-known figures. And My journal: one question a day, for you.',
@@ -48,15 +53,19 @@ export const en = {
 
     // Where to start
     startTitle: 'Where to start',
-    startBody: "With you. Take the quiz about yourself: a few minutes are enough. Then about your child. The rest falls into place: the profiles, the duo, the family map.",
-    startCta: 'Take the quiz',
+    startBody: "With you, then your child. A few minutes are enough.",
+    // Only their own test is missing
+    ownTitle: 'And you?',
+    ownBody: 'Take the test about yourself too. A few minutes are enough.',
 
     // 3 — What you can reach (paragraphs separated by a blank line)
     reachTitle: 'If you take the time to go deep',
-    reachBody: "See your child as they are, not as a small version of you.\n\nUnderstand why the same situation makes each of you react so differently, and stop reading it as bad will.\n\nKnow what to try, and what to avoid, when things boil over.\n\nRecognize the frictions in your couple and your family for what they are: two ways of being rubbing against each other.\n\nKeep, day after day, a trace of what you observe and what you learn.",
+    reachBody: "See your child as they are, not as a small version of you.\n\nUnderstand why the same situation makes each of you react so differently.\n\nKnow what to try, and what to avoid, when things boil over.",
 
     // 4 — Why this app (one block; paragraphs separated by a blank line)
     whyTitle: 'Why this app',
+    whyLead: "I am the father of two daughters. Some evenings, after putting them to bed, I stand for a moment in the hallway and ask myself: am I doing this right?",
+    whyMore: 'Read more',
     whyBody: "I am the father of two daughters. I am not a parenting specialist, and I have no recipe for raising your children. Some evenings, after putting them to bed, I stand for a moment in the hallway and ask myself: am I doing this right? That question has been with me since the first time I held my daughter in my arms. That day, it took another form: what am I going to pass on to her?\n\nIt took on a different weight when my father died, in 2025. In becoming a father, I had asked myself what I would pass on. In losing mine, I measured what I had received: the good, the clumsy, the silent. In my family, silence often took the place of confrontation. My father had a saying: \"When you have a problem, you put it in your pocket and lay your handkerchief over it.\" It was said with kindness. I still carry its trace: what I feel, I think more than I show. If I do not sort through what I received, I will pass it all on, the best along with the worst. Because what we pass on travels as much through our reflexes and our silences as through our words.\n\nAn old story told by Plato helps me think about this task. Charged with sharing out qualities among living beings, Epimetheus gives strength to some, speed to others, wings or fur. When the turn of the human being comes, nothing is left. Prometheus brings him fire; Zeus, a sense of justice and mutual respect. But the manual, nobody gives him that. Man is the unfinished animal, and it is precisely in this bareness that his greatness lies.\n\nIt is because he is unfinished that he needs parents. A newborn child does not carry a program to run; he carries a potential to awaken. Raising an animal means activating what is already there. Raising a human means creating. It is terrifying, because nothing is guaranteed. It is exhilarating, because if nothing is written, everything is possible. What I received does not decide what I pass on.\n\nBut a child also makes something singular of what they receive. My daughters are growing up with the same father, and each lives our relationship in her own way. To accompany them, I need to know both the one who passes on and the one who receives. This app was born from that double gaze. My work is synthesis: I accompany companies through their transformations, and the work is the same at home. Knowing your strengths and your monsters. Stepping out of your box to see the other as they are. The nine ways of being in the world offered here are landmarks for that: understanding that your child is not a mini-you, and neither is your partner. It is a map, not a box: it is only worth something if it helps us see the person in front of us more clearly, and leaves them free to surprise us.\n\nI still doubt, at night, in the hallway. But a parent who doubts is a parent who searches, and my doubt is becoming more precise: have I left my daughters room to be themselves? A child is the most honest mirror life can hold up to you, and the whole point of this is to make yourself gradually unnecessary. So start by looking. Watch for a moment when your child does something you had not planned. What do they choose when no one tells them what to choose? That, too, is where passing on begins: in the room we make for what we did not choose.",
     whySignature: 'Thomas',
   },
@@ -94,14 +103,11 @@ export const en = {
     selfTitle: 'Myself',
     selfDesc: 'Self-assessment for adults',
     history: 'View history',
-    headerSelf: '🪞 Myself',
-    headerChild: '🧒 My child',
     legendSelf: 'Your profile',
     legendChild: "Your child's profile",
     yearsOld: 'age {{n}}',
     procheTitle: 'Someone close',
     procheDesc: 'Type your partner, a friend, a parent…',
-    headerProche: '👥 Someone close',
     legendProche: "Your loved one's profile",
   },
 
@@ -115,7 +121,7 @@ export const en = {
   },
 
   feedback: {
-    homeLink: '✉️ An idea to improve the app? Write to me.',
+    homeLink: "An idea to improve the app? Write to me.",
     cardTitle: 'Improve the app',
     cardBody: 'If something resonates, if something bothers you, or if you have an idea to improve the app: write to me.',
     cta: 'Write to Thomas',
@@ -127,7 +133,7 @@ export const en = {
 
   familyMap: {
     title: 'Family map',
-    cta: '🗺️ See the family map',
+    cta: 'See the family map',
     loadError: "Your family couldn't be loaded right now. Check your connection and try again.",
     retry: 'Try again',
     needTwo: 'The map shows the people in My Family. To see the dynamics, it needs at least 2: your own test is added on its own, and for your child or someone close, save their profile at the end of their test.',
@@ -164,7 +170,7 @@ export const en = {
     a11yNotPlaced: 'Point not placed yet, it is in the centre.',
   },
   cross: {
-    cta: "👥 Compare with the other parent's view",
+    cta: "Compare with the other parent's view",
     ctaHint: 'The other parent takes the same test on this phone, then your two views are compared and combined.',
     introTitle: "The other parent's view",
     introBody: 'Hand the phone to the other parent. Same test, without seeing your answers. Then your two views are compared and combined.',
@@ -185,7 +191,7 @@ export const en = {
     done: 'Done',
   },
   second: {
-    cta: '🔎 Have someone close check it',
+    cta: 'Have someone close check it',
     ctaHint: "Typing yourself is hard: check your profile against a close person's view.",
     introTitle: "A close person's view",
     introBody: 'Typing yourself is hard. Hand the phone to someone who knows you well: a few questions about you, then we compare their view with yours.',
@@ -205,7 +211,7 @@ export const en = {
     noAnswer: 'Your loved one agreed with none of the statements: there is nothing to compare. You can try again whenever you like.',
     needSelf: "Take the quiz for yourself first: a close person's view is compared with your own profile.",
     loadError: "Your profile can't be loaded right now. Check your connection and try again.",
-    againCta: "🔎 Ask for a loved one's view",
+    againCta: "Ask for a loved one's view",
   },
 
 
@@ -219,14 +225,14 @@ export const en = {
     likertSubtitle1Proche: 'For each statement, how well does it describe your loved one?',
     likertSubtitleNChild: 'Keep going: drag each slider to match what you see in your child.',
     likertSubtitleNProche: 'Keep going: drag each slider to match what you see in your loved one.',
-    likertHintChild: "Drag the point. Center: no opinion. Right if it describes your child well, left if it doesn't.",
-    likertHintProche: "Drag the point. Center: no opinion. Right if it describes your loved one well, left if it doesn't.",
+    likertHintChild: "Drag the point, or tap − and +. Center: no opinion. Right if it describes your child well, left if it doesn't.",
+    likertHintProche: "Drag the point, or tap − and +. Center: no opinion. Right if it describes your loved one well, left if it doesn't.",
     likertSubtitleN: "Keep going: drag each slider to where it feels right.",
     nudgeText: 'You have already taken {{n}} tests. Create your account to save your family and find it on all your devices.',
     nudgeCta: 'Create my account',
     nudgeLater: 'Later',
     childNotice: 'This test is designed for children aged 10 and over. Younger children are still taking shape: take the result as a lead, not a label.',
-    likertHint: 'Drag the point. Center: no opinion. Right if it sounds like you, left if it doesn\'t.',
+    likertHint: 'Drag the point, or tap − and +. Center: no opinion. Right if it sounds like you, left if it doesn\'t.',
     budgetSubtitle: 'Distribute 10 points across these statements',
     budgetHint: "You can go negative (down to −3) to remove signal. Every point uses budget.",
     finalSubtitle: 'Settle the tie',
@@ -291,8 +297,8 @@ export const en = {
     actionsViewProfile: 'See full profile →',
     actionsSave: "💾 Save this child's profile",
     actionsSaveProche: "💾 Save your loved one's profile",
-    actionsNew: '👨‍👩‍👧 Take the quiz for another child',
-    actionsNewProche: '👥 Take the quiz for another loved one',
+    actionsNew: 'Take the quiz for another child',
+    actionsNewProche: 'Take the quiz for another loved one',
     actionsReset: 'Take the quiz again',
     confidenceVeryHigh: 'Very confident',
     confidenceHigh: 'Confident',
@@ -376,6 +382,7 @@ export const en = {
     signOut: 'Sign out',
     noAccount: 'You are using 5herlock without an account. Create one to save your family and your journal, and lose nothing when you change phones. Already have an account? Sign in below.',
     createAccount: 'Sign in or create an account',
+    privacyPolicy: 'Privacy policy (in French)',
     deleteAnonBtn: 'Erase my data',
     signOutErrorTitle: 'Error',
     signOutErrorBody: 'Could not sign out',
@@ -410,7 +417,7 @@ export const en = {
   profilesList: {
     title: 'The 9 Enneagram profiles',
     subtitle: 'Your family, then each type in depth, to better understand your loved ones.',
-    allTypes: 'All profiles',
+    hint: 'Tap a type to discover it.',
   },
 
   // Profile detail page
@@ -455,10 +462,10 @@ export const en = {
   // Duo screen
   duo: {
     title: 'Duo',
-    subtitle: 'Dynamics between Enneagram profiles',
-    shortcuts: 'Quick compare',
+    subtitle: 'Turn the wheels to see what two profiles bring each other.',
     profileA: 'Profile A',
     profileB: 'Profile B',
+    swap: 'Swap the two profiles',
     roleAdulte: 'Adult',
     roleEnfant: 'Child',
     contextPairs: 'Friendship between children (5–17)',
@@ -478,9 +485,6 @@ export const en = {
     sectionAdviceEnfant: 'Practical advice for you, the parent',
     sectionAdviceAdulte: 'Advice for living well together',
     sectionContext: 'In your situation',
-    typePrefix: 'Type',
-    emptyTitle: 'Select two profiles',
-    emptyDesc: 'Choose a type on the left and one on the right to reveal the dynamic between these two personalities.',
   },
 
 
@@ -495,6 +499,9 @@ export const en = {
     deleteConfirmBody: 'This action cannot be undone.',
     delete: 'Delete',
     cancel: 'Cancel',
+    replaceTitle: 'You have already answered today',
+    replaceBody: 'Do you want to replace this answer?',
+    replace: 'Replace',
     viewJournal: 'View my answers',
     // "My journal" card (Case files tab)
     cardEyebrow: 'My journal',
@@ -641,12 +648,12 @@ export const en = {
   levels: {
     kicker: 'Level {{n}} of 3',
     l1Title: 'Start with a first test',
-    l1Body: 'About yourself or your child: a few minutes are enough. This first test opens level 2, with the nine profiles in detail and Duo.',
+    l1Body: "About yourself or your child, in a few minutes. This test opens the nine profiles and Duo.",
     l2Title: 'Type a second person',
-    l2BodySelf: 'Your child, your partner or someone close. This second test opens level 3: the family map, My journal and the game, to practice recognizing the nine profiles.',
-    l2BodyOther: 'Yourself, another child or someone close. This second test opens level 3: the family map, My journal and the game, to practice recognizing the nine profiles.',
+    l2BodySelf: "Your child, your partner or someone close. This test opens the game, My journal and the family map.",
+    l2BodyOther: "Yourself, another child or someone close. This test opens the game, My journal and the family map.",
     cta: 'Take the quiz',
-    free: 'Everything is free. Each level opens as you take the tests.',
+    free: 'Everything is free, and opens as you take tests.',
     openedTitle: 'Level {{n}} unlocked',
     opened2Body: 'The nine profiles in detail and Duo are now open, in the bar below.',
     opened3Body: 'The game and My journal are waiting for you in the {{tab}} tab.',

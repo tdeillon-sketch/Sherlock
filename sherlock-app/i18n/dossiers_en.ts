@@ -861,7 +861,7 @@ export const CASES_EN: Record<string, CaseEn> = {
     indices: [
       "This person watched his body slowly disappear from an incurable disease.",
       "The more his body froze, the more he took refuge in pure thought and astrophysics.",
-      "He wrote his most famous book forcing himself to use only one equation, for the sake of elegance.",
+      "His most famous book contains a single equation: he had been warned that each one would halve the sales.",
       "British astrophysicist with ALS, author of A Brief History of Time.",
     ],
     explanation: "Stephen Hawking embodied the resilience of Type 5: as his body vanished, he doubled his investment in intellect. For the Investigator, thought is the safest territory, and sometimes the last one left.",
@@ -891,7 +891,7 @@ export const FUN_FACTS_EN: Record<string, string> = {
   teresa:         "In her 1979 Nobel Peace Prize lecture in Oslo, Mother Teresa spoke of loving others 'not in big things, but in small things with great love.' This focus on the attention given rather than the impact measured is typical of Type 2.",
   oprah:          "In 2004, Oprah Winfrey had a car, supplied by a partner carmaker, given to each of the 276 people in her audience, all chosen because they needed one. Turning generosity into a shared, spectacular moment can be read as a Type 2 hallmark.",
   elvis:          "Elvis Presley bought Cadillacs for strangers met on the street. His compulsive need to give, to be loved in return, is an intense expression of Type 2.",
-  pope_francis:   "Pope Francis washes and kisses the feet of prisoners every Holy Thursday, including women and Muslims. This act of service toward the marginalized is very Type 2.",
+  pope_francis:   "On Holy Thursday, Pope Francis would wash and kiss the feet of prisoners, refugees or disabled people, including women and Muslims. This act of service toward the marginalized is very Type 2.",
 
   // Type 3
   obama_barack:   "Barack Obama wrote most of his 2004 Democratic convention keynote himself, in longhand, working on it for about two weeks, often past midnight. The speech introduced him to the whole country. Seizing the moment when all eyes are on you can be read as the art of Type 3.",

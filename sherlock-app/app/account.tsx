@@ -18,8 +18,10 @@ import {
 } from '../constants/firebase';
 import { openSignIn, requireReauth } from '../constants/authGate';
 import { useT } from '../i18n';
+import AppIcon from '../components/AppIcon';
 import { prepareJournalSignOut, clearLocalJournal, stopJournalSync } from '../constants/ritualJournal';
 import { FEEDBACK_EMAIL, openFeedbackEmail } from '../utils/feedback';
+import { openPrivacyPolicy } from '../utils/privacy';
 
 export default function AccountScreen() {
   const [busy, setBusy] = useState<null | 'signout' | 'delete'>(null);
@@ -153,7 +155,7 @@ export default function AccountScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.backBtn}>
           <Text style={styles.backBtnText}>‹</Text>
         </Pressable>
         <Text style={styles.topTitle}>{t('account.title')}</Text>
@@ -223,11 +225,22 @@ export default function AccountScreen() {
         <Text selectable style={styles.feedbackEmail}>{FEEDBACK_EMAIL}</Text>
         <Pressable
           onPress={() => openFeedbackEmail(t)}
+          accessibilityRole="link"
           style={({ pressed }) => [styles.feedbackBtn, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.feedbackBtnText}>✉️  {t('feedback.cta')}</Text>
+          <AppIcon name="mail" size={20} line={colors.accentText} />
+          <Text style={styles.feedbackBtnText}>{t('feedback.cta')}</Text>
         </Pressable>
       </View>
+
+      {/* ── Privacy policy ── */}
+      <Pressable
+        onPress={openPrivacyPolicy}
+        accessibilityRole="link"
+        style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.85 }]}
+      >
+        <Text style={styles.actionBtnText}>{t('account.privacyPolicy')}</Text>
+      </Pressable>
 
       {/* ── Sign out (only with an account: without one, it would lose the data) ── */}
       {!anonymous && (
@@ -331,6 +344,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans, fontSize: 14, color: colors.text, marginTop: spacing.sm,
   },
   feedbackBtn: {
+    flexDirection: 'row', justifyContent: 'center', gap: 10,
     marginTop: spacing.md,
     paddingVertical: spacing.md, paddingHorizontal: spacing.md,
     backgroundColor: colors.accentFill,
