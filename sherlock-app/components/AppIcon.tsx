@@ -19,8 +19,10 @@ export type AppIconName =
   | 'quiz' | 'profiles' | 'duo' | 'game' | 'map'
   // Home
   | 'account' | 'mail'
-  // Duo: what works, what to watch, how to help, what each one brings, an idea, where
-  | 'spark' | 'care' | 'sprout' | 'gift' | 'idea' | 'search'
+  // Duo: it's stuck, repair (a bandage); 'close' is get closer
+  | 'care' | 'mend'
+  // Parts of a profile: recognize (also Explore in the Duo), understand, support, go further
+  | 'search' | 'idea' | 'sprout' | 'spark'
   // Testez-vous: training, casebook
   | 'training' | 'casebook';
 
@@ -40,9 +42,9 @@ const TINT: Record<AppIconName, string> = {
   spark: colors.accent,
   care: colors.accent,
   sprout: typeColor(9),
-  gift: typeColor(4),
   idea: typeColor(3),
   search: typeColor(5),
+  mend: typeColor(3),
   training: colors.accentDeep,
   casebook: typeColor(3),
 };
@@ -166,13 +168,6 @@ export default function AppIcon({ name, size = 24, line = colors.text, tint }: {
           <Path d="M7.4 21h9.2" />
         </>
       )}
-      {name === 'gift' && (
-        <>
-          <Path d="M4.4 11.4h15.2v9.2H4.4z" fill={fill} />
-          <Path d="M2.8 7.4h18.4v4H2.8zM12 7.4v13.2" />
-          <Path d="M12 7.4C9.4 7.4 7 6.6 7 4.8c0-2.4 4.2-2.2 5 2.6.8-4.8 5-5 5-2.6 0 1.8-2.4 2.6-5 2.6z" />
-        </>
-      )}
       {name === 'idea' && (
         <>
           <Path d="M9.2 16.6c0-2.2-3-3.2-3-7a5.8 5.8 0 0 1 11.6 0c0 3.8-3 4.8-3 7z" fill={fill} />
@@ -183,6 +178,13 @@ export default function AppIcon({ name, size = 24, line = colors.text, tint }: {
         <>
           <Circle cx={10.4} cy={10.4} r={7} fill={fill} />
           <Path d="M15.6 15.6l5.6 5.6" />
+        </>
+      )}
+      {name === 'mend' && (
+        <>
+          <Path d="M6.85 10.85l4-4 6.3 6.3-4 4z" fill={fill} />
+          <Path d="M4.05 13.65l9.6-9.6a4.45 4.45 0 0 1 6.3 6.3l-9.6 9.6a4.45 4.45 0 0 1-6.3-6.3z" />
+          <Path d="M10.9 11.9h.1M13 12h.1M12 10h.1M12 13.9h.1" />
         </>
       )}
       {name === 'training' && (

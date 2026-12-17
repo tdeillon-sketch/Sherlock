@@ -17,9 +17,9 @@ export function SheetTopBar({ title }: { title: string }) {
         accessibilityRole="button"
         accessibilityLabel={t('common.back')}
       >
-        <Text style={styles.backBtnText}>‹</Text>
+        <Text style={styles.backBtnText} maxFontSizeMultiplier={1.3}>‹</Text>
       </Pressable>
-      <Text style={styles.topBarTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.topBarTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{title}</Text>
       <View style={styles.backBtn} />
     </View>
   );
@@ -41,7 +41,7 @@ export function TypeDot({ type, selected, label, onPress }: {
         styles.dot, { borderColor: color }, selected && { backgroundColor: color }, pressed && { opacity: 0.7 },
       ]}
     >
-      <Text style={[styles.dotText, !selected && { color: colors.textSoft }]}>{type}</Text>
+      <Text style={[styles.dotText, !selected && { color: colors.textSoft }]} maxFontSizeMultiplier={1.3}>{type}</Text>
     </Pressable>
   );
 }

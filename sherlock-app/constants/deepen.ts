@@ -168,6 +168,14 @@ export function scoreTriptych(
   return { triptych: [top, ...voices], triptychSoft: soft };
 }
 
+/** What is kept on the account (the display notes are not). */
+export function stepsToSave(s: Deepening): { instincts?: string[]; triptych?: number[] } {
+  return {
+    ...(s.instincts ? { instincts: s.instincts } : {}),
+    ...(s.triptych ? { triptych: s.triptych } : {}),
+  };
+}
+
 /** Key of the sheet: the three types in ascending order ("145"). */
 export function triptychKey(types: readonly number[]): string {
   return [...types].sort((a, b) => a - b).join('');

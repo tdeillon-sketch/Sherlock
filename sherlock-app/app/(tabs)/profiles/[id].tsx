@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, type ScrollView } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../../constants/theme';
 import { TYPES, typeColor } from '../../../constants/data';
@@ -10,17 +10,36 @@ import type { EnneaType } from '../../../constants/quiz_v3';
 import { useT, getTypeText } from '../../../i18n';
 import { TYPES_EN } from '../../../i18n/types_en';
 import { auth, loadFamily, type FamilyMember } from '../../../constants/firebase';
+import { openDuo } from '../../../constants/duoIntent';
 import { deName } from '../../../utils/frenchName';
 import {
-  CONTENT_AGE_KEYS, AGE_LABEL_KEYS, contentKeyForAge, contentKeyForBand,
+  CONTENT_AGE_KEYS, AGE_LABEL_KEYS, AGE_SHORT_KEYS, contentKeyForAge, contentKeyForBand,
+  type ContentAgeKey,
 } from '../../../constants/ageBands';
 import { getLookalikesFor, lookalikeView } from '../../../constants/lookalikes';
 import { withLevelGate } from '../../../components/LockedFeature';
 import GameCaseLink from '../../../components/GameCaseLink';
 import { instinctName } from '../../../constants/instincts';
 import { readInstinct, readTriptych } from '../../../constants/deepen';
-import { DeeperLink } from '../../../components/SheetParts';
+import { DeeperLink, SheetTopBar } from '../../../components/SheetParts';
 import TabScrollView from '../../../components/TabScrollView';
+import AppIcon, { type AppIconName } from '../../../components/AppIcon';
+import { TypeArrows } from '../../../components/EnneagramCircle';
+import { SCENE_PLACES, scenesFor } from '../../../constants/scenes';
+import { hapticSelection } from '../../../utils/haptics';
+
+// The page is read in parts, one at a time.
+type Part = 'know' | 'understand' | 'support' | 'further';
+const PART: Record<Part, { icon: AppIconName; label: string }> = {
+  know: { icon: 'search', label: 'profile.partKnow' },
+  understand: { icon: 'idea', label: 'profile.partUnderstand' },
+  support: { icon: 'sprout', label: 'profile.partSupport' },
+  further: { icon: 'spark', label: 'profile.partFurther' },
+};
+// The two arrows, and the trap / what frees: same two colours.
+const SAFE = '#8fc49a';
+const STRESS = colors.accentText;
+const SCENE_LABEL = { home: 'profile.sceneHome', school: 'profile.sceneSchool', others: 'profile.sceneOthers' } as const;
 
 // "que Léo" / "qu'Emma": the same elision rule as deName, which it reuses.
 function queName(name: string): string {
@@ -35,18 +54,28 @@ function queName(name: string): string {
 type Frame = 'general' | 'self' | 'child' | 'adult';
 
 // Opens at its level (constants/levels.ts); before that, what opens it.
-export default withLevelGate('profiles', ProfileDetailScreen);
+type Params = {
+  id: string; who?: string; member?: string; wing?: string; band?: string; instinct?: string; t?: string;
+};
+
+// The tab keeps this page mounted and only swaps its params when the type is
+// the same: another person (or another result) must start a fresh page.
+function ProfileDetailRoute() {
+  const p = useLocalSearchParams<Params>();
+  return <ProfileDetailScreen key={[p.id, p.who, p.member, p.wing, p.band, p.instinct, p.t].join('|')} />;
+}
+
+export default withLevelGate('profiles', ProfileDetailRoute);
 
 function ProfileDetailScreen() {
-  const params = useLocalSearchParams<{
-    id: string; who?: string; member?: string; wing?: string; band?: string; instinct?: string; t?: string;
-  }>();
+  const params = useLocalSearchParams<Params>();
   const typeIndex = parseInt(params.id ?? '1', 10) - 1;
   const type = TYPES[typeIndex];
   const { t, locale } = useT();
 
   // ── The person (only an opaque id travels in the URL, never a name) ──
   const [member, setMember] = useState<FamilyMember | null>(null);
+  const [hasSelf, setHasSelf] = useState(false);
   useEffect(() => {
     const uid = auth.currentUser?.uid;
     if (!params.member || !uid) return;
@@ -54,7 +83,9 @@ function ProfileDetailScreen() {
     loadFamily(uid)
       .then((f) => {
         const all = [...(f.self ? [f.self] : []), ...f.adults, ...f.children];
-        if (alive) setMember(all.find((m) => m.id === params.member) ?? null);
+        if (!alive) return;
+        setMember(all.find((m) => m.id === params.member) ?? null);
+        setHasSelf(f.self?.type != null);
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -62,7 +93,6 @@ function ProfileDetailScreen() {
 
   const whoParam = params.who === 'self' || params.who === 'child' || params.who === 'adult' ? params.who : null;
   const frame: Frame = member?.kind ?? whoParam ?? 'general';
-  const isPerson = frame !== 'general';
   const isSelf = frame === 'self';
   const personName = member && member.kind !== 'self' ? member.name : '';
   // The child's current band: the band of the latest quiz, else the saved
@@ -81,6 +111,24 @@ function ProfileDetailScreen() {
     if (!wingTouched && initialWing !== null) setSelectedWing(initialWing);
   }, [initialWing, wingTouched]);
   const pickWing = (w: number | null) => { setWingTouched(true); setSelectedWing(w); };
+
+  // ── The part being read, and the age shown (the child's own by default) ──
+  const [part, setPart] = useState<Part>('know');
+  const [agePicked, setAgePicked] = useState<ContentAgeKey | null>(null);
+  const shownAge = agePicked ?? currentBand ?? CONTENT_AGE_KEYS[0];
+  const [openLookalike, setOpenLookalike] = useState<number | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const partsY = useRef(0);              // where the parts bar sits in the page
+  const [viewport, setViewport] = useState(0);
+  const [barHeight, setBarHeight] = useState(0);
+  const openPart = (p: Part) => {
+    if (p === part) return;
+    hapticSelection();
+    setPart(p);
+    // Each part is read from its start; the bar stays where it is.
+    if (scrollY.current > partsY.current) scroll.current?.scrollTo({ y: partsY.current, animated: false });
+  };
 
   if (!type) {
     return (
@@ -115,10 +163,6 @@ function ProfileDetailScreen() {
   const v3 = TYPES_V3[type.num as EnneaType];
 
   const localizedTypeName = v3 ? getTypeText(v3, 'name', locale) : type.name;
-  // Wing variant nicknames stay FR — we keep them; in EN we just show the type+wing notation
-  const displayName = wingVariant
-    ? `${localizedTypeName} · ${wingVariant.nickname}`
-    : localizedTypeName;
   const displayShort = wingVariant?.short ?? (isEn && en ? en.short : type.short);
   const displayMetaphor = wingVariant?.metaphor ?? (isEn && en ? en.metaphor : type.metaphor);
   const displayAges = wingVariant?.ages ?? (isEn && en ? en.ages : type.ages);
@@ -149,7 +193,8 @@ function ProfileDetailScreen() {
   const toHearTitle = frame !== 'child' ? t('profileExtras.toHearGeneral')
     : personName ? t('profileExtras.toHearChild', { name: personName, queName: queName(personName) })
     : t('profileExtras.toHearChildNoName');
-  const toHearQuote = isEn ? `“${displayToHear}”` : `« ${displayToHear} »`;
+  const quote = (text: string) => (isEn ? `“${text}”` : `« ${text} »`);
+  const toHearQuote = quote(displayToHear ?? '');
 
   // Look-alike types, this type's motive first.
   const lookalikes = getLookalikesFor(type.num).map((pair) => ({
@@ -157,298 +202,365 @@ function ProfileDetailScreen() {
     view: lookalikeView(pair, locale, type.num),
   }));
 
+  // The age texts and the keys are written for a child: no such part for adults.
+  const forChild = frame === 'child' || frame === 'general';
+  const parts: Part[] = forChild ? ['know', 'understand', 'support', 'further'] : ['know', 'understand', 'further'];
+  const next = parts[parts.indexOf(part) + 1];
+  const scenes = forChild ? scenesFor(type.num, locale) : undefined;
+
   return (
-    <TabScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Top bar with back button */}
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.topBarTitle} numberOfLines={1}>{topTitle}</Text>
-        <View style={styles.backBtn} />
-      </View>
+    <View style={styles.container}>
+      <SheetTopBar title={topTitle} />
 
+      <TabScrollView
+        ref={scroll}
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        stickyHeaderIndices={[1]}
+        onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
+        onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
+      >
+        {/* Who this is, then what they need to hear */}
+        <View style={styles.header} onLayout={(e) => { partsY.current = e.nativeEvent.layout.height; }}>
+          <View style={styles.who}>
+            <View style={[styles.typeCircle, { backgroundColor: type.color }]}>
+              <Text style={styles.typeCircleText} maxFontSizeMultiplier={1.3}>{type.num}</Text>
+            </View>
+            <View style={styles.whoText}>
+              <Text style={styles.typeName} accessibilityRole="header">{localizedTypeName}</Text>
+              {wingVariant && <Text style={styles.wingName}>{wingVariant.nickname}</Text>}
+              <Text style={styles.typeShort}>{displayShort}</Text>
+            </View>
+          </View>
 
-      {/* Hero */}
-      <View style={styles.header}>
-        <View style={[styles.typeCircle, { backgroundColor: type.color }]}>
-          <Text style={styles.typeCircleText}>{type.num}</Text>
-        </View>
-        <Text style={styles.typeName}>{displayName}</Text>
+          {forChild && displayToHear ? (
+            <View style={[styles.toHearCard, { borderLeftColor: type.color }]}>
+              <Text style={styles.toHearTitle}>{toHearTitle}</Text>
+              <Text style={styles.toHearText}>{toHearQuote}</Text>
+            </View>
+          ) : null}
 
-        {/* ── Wing selector (3 pills) ── */}
-        <View style={styles.wingSelector}>
-          <Pressable
-            style={[
-              styles.wingPill,
-              selectedWing === null && [styles.wingPillActive, { borderColor: type.color, backgroundColor: type.color }],
-            ]}
-            onPress={() => pickWing(null)}
-          >
-            <Text
-              style={[
-                styles.wingPillText,
-                selectedWing === null && styles.wingPillTextActive,
-              ]}
-            >
-              Type {type.num}
-            </Text>
-          </Pressable>
-
-          {wingOptions.map((w) => {
-            const active = selectedWing === w;
-            const wingData = getWing(type.num, w);
-            const wingNick = (locale === 'en'
-              ? (WINGS_EN[`${type.num}w${w}`]?.nickname ?? wingData?.nickname)
-              : wingData?.nickname) ?? '';
-            return (
-              <Pressable
-                key={w}
-                style={[
-                  styles.wingPill,
-                  active && [styles.wingPillActive, { borderColor: type.color, backgroundColor: type.color }],
-                ]}
-                onPress={() => pickWing(w)}
-              >
-                <Text
-                  style={[
-                    styles.wingPillText,
-                    active && styles.wingPillTextActive,
-                  ]}
+          {/* ── Wing selector (3 pills) ── */}
+          <Text style={styles.wingHint}>{isSelf ? t('profile.wingHintSelf') : t('profile.wingHint')}</Text>
+          <View style={styles.wingSelector}>
+            {[null, ...wingOptions].map((w) => {
+              const active = selectedWing === w;
+              const wingNick = w === null ? `Type ${type.num}` : (locale === 'en'
+                ? (WINGS_EN[`${type.num}w${w}`]?.nickname ?? getWing(type.num, w)?.nickname)
+                : getWing(type.num, w)?.nickname) ?? `${type.num}w${w}`;
+              return (
+                <Pressable
+                  key={w ?? 'none'}
+                  style={[styles.wingPill, active && { borderColor: type.color, backgroundColor: colors.surface }]}
+                  onPress={() => { if (!active) { hapticSelection(); pickWing(w); } }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                 >
-                  {type.num}w{w}
-                </Text>
-                {wingData && (
-                  <Text
-                    style={[
-                      styles.wingPillSub,
-                      active && styles.wingPillSubActive,
-                    ]}
-                    numberOfLines={1}
-                  >
+                  <Text style={[styles.wingPillText, active && styles.wingPillTextActive]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
                     {wingNick}
                   </Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text style={styles.typeShort}>{displayShort}</Text>
-      </View>
-
-      {/* What drives them (adults: fear + need, adult-worded) */}
-      {(isSelf || frame === 'adult') && displayFear && displayNeed && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{isSelf ? t('profile.driversTitleSelf') : t('profile.driversTitle')}</Text>
-          <View style={styles.beliefCard}>
-            <Text style={styles.beliefLabel}>{L('fearLabel')}</Text>
-            <Text style={styles.driverText}>{displayFear}</Text>
-            <Text style={[styles.beliefLabel, { marginTop: spacing.md }]}>{L('needLabel')}</Text>
-            <Text style={styles.driverText}>{displayNeed}</Text>
+                  <Text style={[styles.wingPillSub, active && styles.wingPillSubActive]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+                    {w === null ? t('profile.wingNone') : `${t('profile.wingSub', { w })} · ${type.num}w${w}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
-      )}
 
-      {/* Portrait (the texts describe the type from childhood on) */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          {isSelf || frame === 'adult' ? t('profile.portraitTitleAdult') : t('profile.portraitTitle')}
-        </Text>
-        <Text style={styles.sectionBody}>{displayMetaphor}</Text>
-      </View>
-
-      {/* Inner mechanics */}
-      {displayBelief && displayCompulsionName && displayVirtueName && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.mechanicsTitle')}</Text>
-
-          {/* Belief */}
-          <View style={styles.beliefCard}>
-            <Text style={styles.beliefLabel}>{L('beliefLabel')}</Text>
-            <Text style={styles.beliefText}>« {displayBelief} »</Text>
+        {/* The parts: this bar stays on screen while reading (the outer view is
+            the one the list pins, it cannot be the row itself) */}
+        <View onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+          <View style={styles.partsBar} accessibilityRole="tablist">
+            {parts.map((p) => {
+              const on = p === part;
+              return (
+                <Pressable
+                  key={p}
+                  onPress={() => openPart(p)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  style={({ pressed }) => [styles.partTab, { borderBottomColor: on ? type.color : 'transparent' }, pressed && { opacity: 0.7 }]}
+                >
+                  <AppIcon name={PART[p].icon} size={22} line={on ? colors.text : colors.textMuted} tint={on ? type.color : 'none'} />
+                  <Text style={[styles.partText, on && styles.partTextOn]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
+                    {t(PART[p].label)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
+        </View>
 
-          {/* Identity */}
-          {displayIdentity && (
-            <View style={styles.identityRow}>
-              <Text style={styles.identityLabel}>{L('identityLabel')}</Text>
-              <Text style={styles.identityText}>« {displayIdentity} »</Text>
+        <View style={{ minHeight: Math.max(0, viewport - barHeight) }}>
+          {part === 'know' && (
+            <>
+              {/* Portrait (the texts describe the type from childhood on) */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle} accessibilityRole="header">
+                  {forChild ? t('profile.portraitTitle') : t('profile.portraitTitleAdult')}
+                </Text>
+                <Text style={styles.portrait}>{displayMetaphor}</Text>
+              </View>
+
+              {/* Everyday scenes (a child) */}
+              {scenes && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">{t('profile.scenesTitle')}</Text>
+                  <View style={styles.card}>
+                    {SCENE_PLACES.map((place, i) => (
+                      <View key={place} style={i > 0 && styles.sceneNext}>
+                        <Text style={styles.label}>{t(SCENE_LABEL[place])}</Text>
+                        <Text style={styles.cardText}>{scenes[place]}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* One age at a time; a child's own age opens first */}
+              {forChild && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">{t('profile.agesTitle')}</Text>
+                  <View style={styles.agePicker} accessibilityRole="tablist">
+                    {CONTENT_AGE_KEYS.map((age) => {
+                      const on = age === shownAge;
+                      return (
+                        <Pressable
+                          key={age}
+                          onPress={() => { if (!on) { hapticSelection(); setAgePicked(age); } }}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: on }}
+                          accessibilityLabel={t(AGE_LABEL_KEYS[age])}
+                          style={[styles.agePill, on && { borderColor: type.color, backgroundColor: colors.surface }]}
+                        >
+                          <Text style={[styles.agePillText, on && { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+                            {t(AGE_SHORT_KEYS[age])}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={styles.card}>
+                    {currentBand === shownAge && <Text style={[styles.label, styles.currentBand]}>{t('profile.currentBand')}</Text>}
+                    <Text style={styles.cardText}>{displayAges[shownAge]}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Look-alike types, in every view. The profile link opens the
+                  other type's general page: a person's data is never carried
+                  over to another type. */}
+              {lookalikes.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">{t('profileExtras.lookalike.sectionTitle')}</Text>
+                  <Text style={styles.lookalikeIntro}>{t('profileExtras.lookalike.intro')}</Text>
+                  {lookalikes.map(({ other, view }) => {
+                    const open = openLookalike === other;
+                    return (
+                      <View key={other} style={[styles.card, styles.lookalikeCard]}>
+                        <Pressable
+                          onPress={() => setOpenLookalike(open ? null : other)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: open }}
+                          accessibilityLabel={t('profileExtras.lookalike.lookalikeHeader', { n: other })}
+                          style={({ pressed }) => [styles.lookalikeHeaderRow, pressed && { opacity: 0.7 }]}
+                        >
+                          <View style={[styles.lookalikeDot, { backgroundColor: typeColor(other) }]}>
+                            <Text style={styles.lookalikeDotText} maxFontSizeMultiplier={1.3}>{other}</Text>
+                          </View>
+                          <Text style={styles.lookalikeHeader}>
+                            {t('profileExtras.lookalike.lookalikeHeader', { n: other })}
+                          </Text>
+                          <Text style={[styles.lookalikeArrow, open && styles.lookalikeArrowOpen]}>›</Text>
+                        </Pressable>
+                        {open && (
+                          <View style={styles.lookalikeBody}>
+                            <Text style={styles.lookalikeSituation}>{view.situation}</Text>
+                            {view.lines.map((line) => (
+                              <Text key={line.type} style={styles.lookalikeMotive}>
+                                <Text style={styles.lookalikeMotiveLabel}>
+                                  {t('profileExtras.lookalike.typeLabel', { n: line.type })}
+                                </Text>
+                                {' '}{line.motive}
+                              </Text>
+                            ))}
+                            <View style={styles.lookalikeLinks}>
+                              <Pressable
+                                onPress={() => router.push(`/profiles/${other}` as never)}
+                                accessibilityRole="link"
+                                accessibilityLabel={t('profileExtras.lookalike.seeOtherProfile', { n: other })}
+                                style={({ pressed }) => [styles.childLink, pressed && { opacity: 0.6 }]}
+                              >
+                                <Text style={styles.childLinkText}>
+                                  {t('profileExtras.lookalike.seeOtherProfile', { n: other })}  →
+                                </Text>
+                              </Pressable>
+                              {view.caseId ? <GameCaseLink caseId={view.caseId} a={type.num} b={other} /> : null}
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </>
+          )}
+
+          {part === 'understand' && (
+            <>
+              {/* What drives them */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle} accessibilityRole="header">{isSelf ? t('profile.driversTitleSelf') : t('profile.driversTitle')}</Text>
+                <View style={styles.card}>
+                  <Text style={styles.label}>{L('fearLabel')}</Text>
+                  <Text style={styles.driverText}>{displayFear}</Text>
+                  <Text style={[styles.label, styles.sceneNext]}>{L('needLabel')}</Text>
+                  <Text style={styles.driverText}>{displayNeed}</Text>
+                </View>
+              </View>
+
+              {/* Inner mechanics: the belief, the trap, what frees them */}
+              {displayBelief && displayCompulsionName && displayVirtueName && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">{t('profile.mechanicsTitle')}</Text>
+                  <View style={[styles.card, styles.belief]}>
+                    <Text style={styles.label}>{L('beliefLabel')}</Text>
+                    <Text style={styles.beliefText}>{quote(displayBelief)}</Text>
+                    {displayIdentity && (
+                      <Text style={styles.identity}>
+                        {L('identityLabel')} <Text style={styles.identityText}>{quote(displayIdentity)}</Text>
+                      </Text>
+                    )}
+                  </View>
+                  <View style={[styles.card, styles.trap]}>
+                    <Text style={[styles.label, styles.trapLabel]}>{L('compulsionLabel')}</Text>
+                    <Text style={styles.poleName}>{displayCompulsionName}</Text>
+                    <Text style={styles.cardText}>{displayCompulsionDesc}</Text>
+                  </View>
+                  <Text style={styles.toFreedom} accessibilityElementsHidden importantForAccessibility="no">↓</Text>
+                  <View style={[styles.card, styles.free]}>
+                    <Text style={[styles.label, styles.freeLabel]}>{L('virtueLabel')}</Text>
+                    <Text style={styles.poleName}>{displayVirtueName}</Text>
+                    <Text style={styles.cardText}>{displayVirtueDesc}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Safe / under pressure: the two arrows of the type */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle} accessibilityRole="header">{t('profile.arrowsTitle')}</Text>
+                <View style={styles.arrows}>
+                  <TypeArrows
+                    size={216} type={type.num}
+                    safe={type.integration.toward} stress={type.disintegration.toward}
+                    safeColor={SAFE} stressColor={STRESS}
+                  />
+                </View>
+                <View style={[styles.card, styles.arrowCard, { borderLeftColor: SAFE }]}>
+                  <Text style={styles.arrowTitle}>{L('safeTitle')}</Text>
+                  <Text style={styles.arrowSub}>{t('profile.safeToward', { a: type.num, b: type.integration.toward })}</Text>
+                  <Text style={styles.cardText}>{displayIntegrationDesc}</Text>
+                </View>
+                <View style={[styles.card, styles.arrowCard, { borderLeftColor: STRESS }]}>
+                  <Text style={styles.arrowTitle}>{L('stressTitle')}</Text>
+                  <Text style={styles.arrowSub}>{t('profile.stressToward', { a: type.num, b: type.disintegration.toward })}</Text>
+                  <Text style={styles.cardText}>{displayDisintegrationDesc}</Text>
+                </View>
+                <Text style={styles.note}>{t('profile.arrowsNote')}</Text>
+              </View>
+
+              {/* Freed */}
+              {displayMissionLibre && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">{L('liberatedTitle')}</Text>
+                  <Text style={styles.sectionBody}>{displayMissionLibre}</Text>
+                </View>
+              )}
+            </>
+          )}
+
+          {part === 'support' && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">
+                {personName ? t('profile.keysTitleNamed', { name: personName }) : t('profile.keysTitle')}
+              </Text>
+              {displayKeys.map((key, index) => (
+                <View key={index} style={styles.card}>
+                  <View style={styles.keyHead}>
+                    <View style={styles.keyNumberCircle}>
+                      <Text style={styles.keyNumberText} maxFontSizeMultiplier={1.3}>{index + 1}</Text>
+                    </View>
+                    <Text style={styles.keyTitle}>{key.title}</Text>
+                  </View>
+                  <Text style={styles.cardText}>{key.desc}</Text>
+                </View>
+              ))}
             </View>
           )}
 
-          {/* Compulsion → Virtue */}
-          <View style={styles.dynamicBox}>
-            <View style={[styles.poleCard, styles.poleCompulsion]}>
-              <Text style={styles.poleLabel}>{L('compulsionLabel')}</Text>
-              <Text style={styles.poleName}>{displayCompulsionName}</Text>
-              <Text style={styles.poleDesc}>{displayCompulsionDesc}</Text>
-            </View>
+          {part === 'further' && (
+            <>
+              {/* The instinct and the triptych with this type. A person who
+                  took these steps finds their own sheet, the others browse. */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle} accessibilityRole="header">{t('deepen.cardTitle')}</Text>
+                <DeeperLink
+                  title={t('deepen.instinct.title')}
+                  value={instinct ? instinctName(instinct, locale) : t('deepen.instinct.browse', { n: type.num })}
+                  onPress={() => router.push(`/instincts?type=${type.num}${instinct ? `&instinct=${instinct}` : ''}` as never)}
+                />
+                <DeeperLink
+                  title={t('deepen.triptych.title')}
+                  value={triptych ? triptych.join(' · ') : t('deepen.triptych.browse', { n: type.num })}
+                  onPress={() => router.push((triptych
+                    ? `/triptych?t=${triptych.join('-')}`
+                    : `/triptych?type=${type.num}`) as never)}
+                />
+                <Text style={styles.note}>{t('deepen.caveat')}</Text>
+              </View>
 
-            <View style={styles.arrowRow}>
-              <Text style={styles.arrowText}>{t('profile.pathToFreedom')}</Text>
-            </View>
-
-            <View style={[styles.poleCard, styles.poleVirtue, { borderColor: type.color }]}>
-              <Text style={[styles.poleLabel, { color: type.color }]}>{L('virtueLabel')}</Text>
-              <Text style={styles.poleName}>{displayVirtueName}</Text>
-              <Text style={styles.poleDesc}>{displayVirtueDesc}</Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Liberated mission */}
-      {displayMissionLibre && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{L('liberatedTitle')}</Text>
-          <Text style={styles.sectionBody}>{displayMissionLibre}</Text>
-        </View>
-      )}
-
-      {/* Integration & Disintegration */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{t('profile.arrowsTitle')}</Text>
-        <View style={styles.integrationBox}>
-          <Text style={styles.integrationLabel}>
-            {t('profile.integrationToward', { n: type.integration.toward })}
-          </Text>
-          <Text style={styles.integrationDesc}>{displayIntegrationDesc}</Text>
-        </View>
-        <View style={styles.integrationBox}>
-          <Text style={styles.integrationLabel}>
-            {t('profile.disintegrationToward', { n: type.disintegration.toward })}
-          </Text>
-          <Text style={styles.integrationDesc}>{displayDisintegrationDesc}</Text>
-        </View>
-      </View>
-
-      {/* Look-alike types, in every view. Still about recognising the type,
-          so it ends that part, before the guidance (age bands, keys) or the
-          adults' note. The profile link opens the other type's general page:
-          a person's data is never carried over to another type. */}
-      {lookalikes.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profileExtras.lookalike.sectionTitle')}</Text>
-          <Text style={styles.lookalikeIntro}>{t('profileExtras.lookalike.intro')}</Text>
-          {lookalikes.map(({ other, view }) => (
-            <View key={other} style={styles.keyCard}>
-              <View style={styles.lookalikeHeaderRow}>
-                <View
-                  style={[styles.lookalikeDot, { backgroundColor: typeColor(other) }]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Text style={styles.lookalikeDotText}>{other}</Text>
+              {/* Adults: the age texts and the keys are written for a child */}
+              {!forChild && (
+                <View style={styles.section}>
+                  <Text style={styles.childNote}>{t('profile.childSectionsNote')}</Text>
+                  <Pressable
+                    onPress={() => router.push(`/profiles/${type.num}` as never)}
+                    accessibilityRole="link"
+                    style={({ pressed }) => [styles.childLink, pressed && { opacity: 0.6 }]}
+                  >
+                    <Text style={styles.childLinkText}>{t('profile.seeChildVersion')}  →</Text>
+                  </Pressable>
                 </View>
-                <Text style={styles.lookalikeHeader}>
-                  {t('profileExtras.lookalike.lookalikeHeader', { n: other })}
-                </Text>
-              </View>
-              <Text style={styles.lookalikeSituation}>{view.situation}</Text>
-              {view.lines.map((line) => (
-                <Text key={line.type} style={styles.lookalikeMotive}>
-                  <Text style={styles.lookalikeMotiveLabel}>
-                    {t('profileExtras.lookalike.typeLabel', { n: line.type })}
-                  </Text>
-                  {' '}{line.motive}
-                </Text>
-              ))}
-              <View style={styles.lookalikeLinks}>
-                <Pressable
-                  onPress={() => router.push(`/profiles/${other}` as never)}
-                  accessibilityRole="link"
-                  accessibilityLabel={t('profileExtras.lookalike.seeOtherProfile', { n: other })}
-                  style={({ pressed }) => [styles.childLink, pressed && { opacity: 0.6 }]}
-                >
-                  <Text style={styles.childLinkText}>
-                    {t('profileExtras.lookalike.seeOtherProfile', { n: other })}  →
-                  </Text>
-                </Pressable>
-                {view.caseId ? <GameCaseLink caseId={view.caseId} a={type.num} b={other} /> : null}
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
+              )}
+            </>
+          )}
 
-      {/* Go further: the instinct and the triptych with this type. A person
-          who took these steps finds their own sheet, the others browse. */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{t('deepen.cardTitle')}</Text>
-        <DeeperLink
-          title={t('deepen.instinct.title')}
-          value={instinct ? instinctName(instinct, locale) : t('deepen.instinct.browse', { n: type.num })}
-          onPress={() => router.push(`/instincts?type=${type.num}${instinct ? `&instinct=${instinct}` : ''}` as never)}
-        />
-        <DeeperLink
-          title={t('deepen.triptych.title')}
-          value={triptych ? triptych.join(' · ') : t('deepen.triptych.browse', { n: type.num })}
-          onPress={() => router.push((triptych
-            ? `/triptych?t=${triptych.join('-')}`
-            : `/triptych?type=${type.num}`) as never)}
-        />
-      </View>
-
-      {isPerson && frame !== 'child' ? (
-        /* Adults: the age bands and the keys are written for a child */
-        <View style={styles.section}>
-          <Text style={styles.childNote}>{t('profile.childSectionsNote')}</Text>
-          <Pressable
-            onPress={() => router.push(`/profiles/${type.num}` as never)}
-            accessibilityRole="link"
-            style={({ pressed }) => [styles.childLink, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.childLinkText}>{t('profile.seeChildVersion')}  →</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <>
-          {/* Age bands (a child's current band is highlighted) */}
-          {CONTENT_AGE_KEYS.map((ageKey) => {
-            const isCurrent = currentBand === ageKey;
-            return (
-              <View
-                key={ageKey}
-                style={[styles.section, isCurrent && [styles.currentBand, { borderLeftColor: type.color }]]}
-              >
-                {isCurrent && (
-                  <Text style={[styles.currentBandBadge, { color: type.color }]}>{t('profile.currentBand')}</Text>
-                )}
-                <Text style={styles.sectionTitle}>{t(AGE_LABEL_KEYS[ageKey])}</Text>
-                <Text style={styles.sectionBody}>{displayAges[ageKey]}</Text>
-              </View>
-            );
-          })}
-
-          {/* Keys */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              {personName ? t('profile.keysTitleNamed', { name: personName }) : t('profile.keysTitle')}
-            </Text>
-            {displayKeys.map((key, index) => (
-              <View key={index} style={styles.keyCard}>
-                <View style={styles.keyNumberCircle}>
-                  <Text style={styles.keyNumberText}>{index + 1}</Text>
-                </View>
-                <Text style={styles.keyTitle}>{key.title}</Text>
-                <Text style={styles.keyDesc}>{key.desc}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* What the child needs to hear: the last card of the page */}
-          {displayToHear ? (
+          {/* What happens between you and this person */}
+          {member && member.kind !== 'self' && hasSelf && part === (forChild ? 'support' : 'further') && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{toHearTitle}</Text>
-              <View style={styles.toHearCard}>
-                <Text style={styles.toHearText}>{toHearQuote}</Text>
-              </View>
+              <DeeperLink
+                title={t('duo.pair', { a: t('duo.you'), b: member.name })}
+                value={t('profile.openDuo')}
+                onPress={() => openDuo('self', member.id)}
+              />
             </View>
-          ) : null}
-        </>
-      )}
-    </TabScrollView>
+          )}
+
+          {next && (
+            <Pressable
+              onPress={() => openPart(next)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.nextBtn, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.nextText}>{t('profile.nextPart', { part: t(PART[next].label) })}  →</Text>
+            </Pressable>
+          )}
+        </View>
+      </TabScrollView>
+    </View>
   );
 }
 
@@ -468,113 +580,54 @@ const styles = StyleSheet.create({
     marginTop: 120,
   },
 
-  // Barre du haut
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.xxl + spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: {
-    fontFamily: fonts.sans,
-    fontSize: 28,
-    color: colors.text,
-    lineHeight: 32,
-  },
-  topBarTitle: {
-    fontFamily: fonts.serif,
-    fontSize: 18,
-    color: colors.text,
-  },
+  // Who
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  whoText: { flex: 1 },
+  typeCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  typeCircleText: { fontFamily: fonts.serif, fontSize: 30, color: colors.white },
+  typeName: { fontFamily: fonts.serif, fontSize: 25, lineHeight: 32, color: colors.text },
+  wingName: { fontFamily: fonts.serifItalic, fontSize: 17, lineHeight: 24, color: colors.accentText },
+  typeShort: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft, marginTop: 2 },
 
-  // Hero
-  header: {
-    alignItems: 'center',
-    paddingBottom: spacing.xl,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface,
-    paddingTop: spacing.md,
+  // What the child needs to hear
+  toHearCard: {
+    backgroundColor: colors.surface, borderRadius: radius.md, borderLeftWidth: 3,
+    padding: spacing.md, marginTop: spacing.md,
   },
-  typeCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  typeCircleText: {
-    fontFamily: fonts.sans,
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  typeName: {
-    fontFamily: fonts.serif,
-    fontSize: 24,
-    color: colors.text,
-    textAlign: 'center',
-    marginBottom: spacing.md,
-  },
+  toHearTitle: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.accentText, marginBottom: spacing.xs },
+  toHearText: { fontFamily: fonts.serifItalic, fontSize: 18, lineHeight: 27, color: colors.text },
 
   // ── Wing selector ──
-  wingSelector: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    marginBottom: spacing.md,
-    width: '100%',
-    justifyContent: 'center',
-  },
+  wingHint: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted, marginTop: spacing.md, marginBottom: spacing.sm },
+  wingSelector: { flexDirection: 'row', gap: spacing.sm },
   wingPill: {
-    flex: 1,
-    maxWidth: 130,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
+    flex: 1, minHeight: 48, paddingVertical: 6, paddingHorizontal: spacing.sm,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
   },
-  wingPillActive: {
-    // borderColor and backgroundColor injected dynamically
-  },
-  wingPillText: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSoft,
-  },
-  wingPillTextActive: {
-    color: colors.white,
-  },
-  wingPillSub: {
-    fontFamily: fonts.sans,
-    fontSize: 9,
-    color: colors.textMuted,
-    marginTop: 1,
-    textAlign: 'center',
-  },
-  wingPillSubActive: {
-    color: 'rgba(255,255,255,0.85)',
-  },
+  wingPillText: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: colors.textSoft },
+  wingPillTextActive: { color: colors.white },
+  wingPillSub: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, marginTop: 1 },
+  wingPillSubActive: { color: colors.textSoft },
 
-  typeShort: {
-    fontFamily: fonts.serifItalic,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.textSoft,
-    textAlign: 'center',
-    marginTop: spacing.sm,
+  // ── The parts ──
+  partsBar: {
+    flexDirection: 'row', backgroundColor: colors.bg, paddingHorizontal: spacing.sm,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
   },
+  partTab: {
+    flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3,
+    paddingHorizontal: 2, borderBottomWidth: 2.5,
+  },
+  partText: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '500', color: colors.textMuted },
+  partTextOn: { color: colors.text, fontWeight: '700' },
+  nextBtn: {
+    minHeight: 52, alignItems: 'center', justifyContent: 'center',
+    marginHorizontal: spacing.lg, marginTop: spacing.xl,
+    borderRadius: radius.full, borderWidth: 1, borderColor: colors.accent,
+  },
+  nextText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: colors.accentText },
 
   // Sections
   section: {
@@ -593,179 +646,79 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.textSoft,
   },
+  portrait: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 27, color: colors.text },
+  card: {
+    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    padding: spacing.lg, marginBottom: spacing.md,
+  },
+  cardText: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft },
+  label: {
+    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase',
+    color: colors.textMuted, marginBottom: spacing.xs,
+  },
+  note: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: spacing.sm },
+  sceneNext: { marginTop: spacing.md },
 
-  // ── Mécanique intérieure ──
-  beliefCard: {
-    backgroundColor: colors.surface,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
-    borderRadius: radius.sm,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+  // Ages
+  agePicker: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  agePill: {
+    flex: 1, minHeight: 44, paddingHorizontal: spacing.xs, borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
   },
-  beliefLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textMuted,
-    letterSpacing: 1.2,
-    marginBottom: spacing.sm,
-  },
-  driverText: {
-    fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.text, marginTop: 4,
-  },
-  childNote: {
-    fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft,
-  },
-  childLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  childLinkText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.accentText },
-  currentBand: {
-    borderLeftWidth: 3, paddingLeft: spacing.md,
-  },
-  currentBandBadge: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', letterSpacing: 1,
-    textTransform: 'uppercase', marginBottom: 4,
-  },
+  agePillText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.textSoft },
+  currentBand: { color: colors.accentText },
+
+  // Inner mechanics
+  driverText: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 23, color: colors.text },
+  belief: { borderLeftWidth: 3, borderLeftColor: colors.accent },
   beliefText: {
     fontFamily: fonts.serifItalic,
     fontSize: 16,
     lineHeight: 24,
     color: colors.text,
   },
-  identityRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    marginBottom: spacing.lg,
-    paddingHorizontal: spacing.xs,
-  },
-  identityLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    color: colors.textSoft,
-    marginRight: spacing.xs,
-  },
-  identityText: {
-    fontFamily: fonts.serif,
-    fontSize: 15,
-    color: colors.text,
-    flexShrink: 1,
-  },
-  dynamicBox: {
-    marginTop: spacing.sm,
-  },
-  poleCard: {
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    borderWidth: 1,
-  },
-  poleCompulsion: {
-    backgroundColor: 'rgba(192, 68, 58, 0.06)',
-    borderColor: 'rgba(192, 68, 58, 0.25)',
-  },
-  poleVirtue: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-  },
-  poleLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    color: '#c0443a',
-    marginBottom: spacing.xs,
-  },
-  poleName: {
-    fontFamily: fonts.serif,
-    fontSize: 18,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  poleDesc: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textSoft,
-  },
-  arrowRow: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  arrowText: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    color: colors.textMuted,
-  },
+  identity: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 22, color: colors.textSoft, marginTop: spacing.md },
+  identityText: { fontFamily: fonts.serif, fontSize: 15, color: colors.text },
+  trap: { backgroundColor: 'rgba(192, 113, 58, 0.07)', borderColor: 'rgba(192, 113, 58, 0.35)', marginBottom: 0 },
+  trapLabel: { color: STRESS },
+  free: { borderColor: SAFE },
+  freeLabel: { color: SAFE },
+  poleName: { fontFamily: fonts.serif, fontSize: 19, color: colors.text, marginBottom: spacing.xs },
+  toFreedom: { fontFamily: fonts.sans, fontSize: 18, lineHeight: 30, color: colors.textMuted, textAlign: 'center' },
 
-  // Intégration
-  integrationBox: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  integrationLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  integrationDesc: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textSoft,
-  },
+  // Arrows
+  arrows: { alignItems: 'center', marginBottom: spacing.lg },
+  arrowCard: { borderLeftWidth: 3 },
+  arrowTitle: { fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: colors.text },
+  arrowSub: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, marginTop: 2, marginBottom: spacing.sm },
 
-  // Clés
-  keyCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
+  // Keys
+  keyHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
   keyNumberCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.accentFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
+    width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentFill,
+    alignItems: 'center', justifyContent: 'center',
   },
-  keyNumberText: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.accentText,
-  },
-  keyTitle: {
-    fontFamily: fonts.sans,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  keyDesc: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textSoft,
-  },
+  keyNumberText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.accentText },
+  keyTitle: { flex: 1, fontFamily: fonts.sans, fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text },
 
-  // L'indice qui fait la différence (cards use keyCard, links use childLink)
+  childNote: {
+    fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft,
+  },
+  childLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  childLinkText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.accentText },
+
+  // L'indice qui fait la différence
   lookalikeIntro: {
     fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft,
     marginBottom: spacing.md,
   },
   lookalikeHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm,
+    flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
   },
+  lookalikeCard: { padding: 0, marginBottom: spacing.sm },
+  lookalikeBody: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  lookalikeArrow: { fontFamily: fonts.sans, fontSize: 22, color: colors.textMuted, paddingHorizontal: spacing.xs },
+  lookalikeArrowOpen: { transform: [{ rotate: '90deg' }] },
   lookalikeDot: {
     width: 28, height: 28, borderRadius: 14,
     alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm,
@@ -786,19 +739,4 @@ const styles = StyleSheet.create({
   },
   lookalikeMotiveLabel: { fontWeight: '700', color: colors.text },
   lookalikeLinks: { marginTop: spacing.sm },
-
-  // Ce que l'enfant a besoin d'entendre (a quote, as in the game fiches)
-  toHearCard: {
-    backgroundColor: colors.surface,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-  },
-  toHearText: {
-    fontFamily: fonts.serifItalic,
-    fontSize: 17,
-    lineHeight: 26,
-    color: colors.text,
-  },
 });

@@ -899,8 +899,8 @@ export async function saveChildProfiles(uid: string, profiles: ChildProfile[]): 
 
 // ═══════════════════════════════════════════════════════════════
 //  FAMILY — aggregate the user's own profile (latest self quiz) +
-//  saved child profiles. Powers the "Ma famille" home card and the
-//  Duo quick-fill shortcuts.
+//  saved child and adult profiles. Powers the "Ma famille" home card,
+//  the family map and the saved pairs of the Duo.
 // ═══════════════════════════════════════════════════════════════
 
 export interface FamilyMember {
@@ -917,6 +917,8 @@ export interface FamilyMember {
   /** Optional steps, if taken (constants/deepen.ts) */
   instinct?: Instinct | null;
   triptych?: number[] | null;
+  /** Scores of the last test, in points: a triptych step can start from them. */
+  scores?: Record<number, number> | null;
   /** Self only: the latest "second avis" (how someone close sees you). */
   secondOpinion?: { observerTop: number; agree: boolean; date: string; count: number } | null;
 }
@@ -942,6 +944,13 @@ function latestSteps(
   return { instinct, triptych };
 }
 
+/** A combined view (two parents) holds shares of 100, a test about 12 points. */
+function inPoints(e: ChildProfileEntry | null): Record<number, number> | null {
+  if (!e?.scores) return null;
+  if (e.raters !== 2) return e.scores;
+  return Object.fromEntries(Object.entries(e.scores).map(([n, v]) => [n, Number(v) * 0.12]));
+}
+
 /** Load the user's own type (latest 'adulte' quiz) + saved profiles (children + adults). */
 export async function loadFamily(uid: string): Promise<Family> {
   // Steps taken offline are added first, without holding the screen for long.
@@ -955,6 +964,7 @@ export async function loadFamily(uid: string): Promise<Family> {
     testCount: selfResults.length, lastDate: lastSelf.completedAt ?? null,
     secondOpinion: null,
     ...latestSteps(selfResults, lastSelf.topType),
+    scores: lastSelf.scores ?? null,
   } : null;
   const opinions: SecondOpinionEntry[] = Array.isArray(data?.secondOpinions) ? data!.secondOpinions! : [];
   if (self && opinions.length) {
@@ -974,6 +984,7 @@ export async function loadFamily(uid: string): Promise<Family> {
       age: p.age, testCount: hist.length, lastDate: last?.date ?? null,
       lastMode: last?.mode ?? null,
       ...latestSteps(hist, last?.topType ?? null),
+      scores: inPoints(last),
     };
   };
   const children = profiles.filter(p => p.kind !== 'adult').map(p => toMember(p, 'child'));

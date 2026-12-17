@@ -1,13 +1,14 @@
 // ═══════════════════════════════════════════════════════════════
 //  ENNEAGRAM CIRCLE — the nine types at their place on the circle, with
-//  its inner lines. Two uses:
+//  its inner lines. Three uses:
 //   - Profils: touch a type to choose it (names shown, its two lines lit);
 //   - Quiz, first screen: a small emblem, nothing to touch.
+//   - a profile: the two arrows of one type, safe and under pressure.
 // ═══════════════════════════════════════════════════════════════
 
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { colors, fonts } from '../constants/theme';
 import { typeColor } from '../constants/data';
 import { shortTypeName } from '../constants/typeNames';
@@ -71,6 +72,62 @@ export function EnneagramEmblem({ size }: { size: number }) {
   );
 }
 
+/** One type and where it goes: one arrow when safe, one under pressure.
+ *  Decorative: the two texts next to it say the same. */
+export function TypeArrows({ size, type, safe, stress, safeColor, stressColor }: {
+  size: number; type: number; safe: number; stress: number; safeColor: string; stressColor: string;
+}) {
+  const dot = 34;
+  const small = 10;
+  const c = size / 2;
+  const r = (size - dot) / 2;
+  const from = place(type, c, r);
+  const arrow = (to: number, color: string) => {
+    const p = place(to, c, r);
+    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    const ux = (p.x - from.x) / d;
+    const uy = (p.y - from.y) / d;
+    const gap = dot / 2 + 4;
+    const tip = { x: p.x - ux * gap, y: p.y - uy * gap };
+    const base = { x: tip.x - ux * 9, y: tip.y - uy * 9 };
+    return (
+      <React.Fragment key={to}>
+        <Line x1={from.x + ux * gap} y1={from.y + uy * gap} x2={base.x} y2={base.y} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+        <Path d={`M${tip.x} ${tip.y}L${base.x - uy * 5.5} ${base.y + ux * 5.5}L${base.x + uy * 5.5} ${base.y - ux * 5.5}Z`} fill={color} />
+      </React.Fragment>
+    );
+  };
+  return (
+    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={c} cy={c} r={r} stroke={colors.subtle25} strokeWidth={1} fill="none" />
+        {arrow(safe, safeColor)}
+        {arrow(stress, stressColor)}
+      </Svg>
+      {TYPES.map((n) => {
+        const { x, y } = place(n, c, r);
+        const lit = n === type || n === safe || n === stress;
+        const w = lit ? dot : small;
+        return (
+          <View
+            key={n}
+            style={[
+              styles.dot,
+              { position: 'absolute', left: x - w / 2, top: y - w / 2, width: w, height: w, borderRadius: w / 2 },
+              n === type ? { backgroundColor: typeColor(n), borderColor: typeColor(n) }
+                : n === safe ? { borderColor: safeColor }
+                : n === stress ? { borderColor: stressColor }
+                : { borderWidth: 0, backgroundColor: colors.subtle25 },
+            ]}
+          >
+            {lit && <Text style={[styles.arrowNum, n === type && { color: colors.white }]} allowFontScaling={false}>{n}</Text>}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function EnneagramCircle({ size, selected, onSelect }: {
   size: number; selected: number; onSelect: (type: number) => void;
 }) {
@@ -119,6 +176,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface, borderWidth: 2,
   },
+  arrowNum: { fontFamily: fonts.serif, fontSize: 15, color: colors.text },
   num: { fontFamily: fonts.serif, fontSize: 19, color: colors.textSoft },
   label: {
     fontFamily: fonts.sans, fontSize: 11, lineHeight: LABEL_H, color: colors.textSoft, marginTop: 3,

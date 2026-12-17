@@ -19,7 +19,7 @@ import DeepenFlow from '../../components/DeepenFlow';
 import DeepenCard from '../../components/DeepenCard';
 import { instinctName } from '../../constants/instincts';
 import {
-  buildInstinctRounds, buildTriptychRounds, scoreInstincts, scoreTriptych,
+  buildInstinctRounds, buildTriptychRounds, scoreInstincts, scoreTriptych, stepsToSave,
   type DeepenKind, type DeepenRound, type Deepening,
 } from '../../constants/deepen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -58,14 +58,6 @@ const TYPE_COLORS: Record<number, string> = {
 
 /** Where the result starts on screen, under the title and the progress bar. */
 const RESULT_TOP = 130;
-
-/** What is kept on the account (the display notes are not). */
-function stepsToSave(s: Deepening): { instincts?: string[]; triptych?: number[] } {
-  return {
-    ...(s.instincts ? { instincts: s.instincts } : {}),
-    ...(s.triptych ? { triptych: s.triptych } : {}),
-  };
-}
 
 export default function QuizScreen() {
   const { width } = useWindowDimensions();
