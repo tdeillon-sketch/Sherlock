@@ -214,15 +214,9 @@ export default function GridPage({ ageBand, point, skipped, onChange, onSkip, on
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  subtitle: {
-    fontFamily: fonts.serif, fontSize: 18, color: colors.text,
-    marginBottom: spacing.xs, lineHeight: 24,
-  },
-  hint: {
-    fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted,
-    fontStyle: 'italic', marginBottom: spacing.md,
-  },
+  wrap: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  subtitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.text, marginBottom: spacing.xs },
+  hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginBottom: spacing.md },
   axisTitle: {
     fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: colors.accentText,
     marginBottom: spacing.sm,
@@ -233,12 +227,11 @@ const styles = StyleSheet.create({
   rowLabelCell: { flex: 1, justifyContent: 'center' },
   rowLabel: { fontFamily: fonts.sans, fontSize: 11.5, lineHeight: 15, color: colors.textSoft, textAlign: 'right' },
   grid: {
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.subtle25, borderRadius: radius.md,
     position: 'relative',
   },
-  lineV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.border },
-  lineH: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.border },
+  lineV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.subtle12 },
+  lineH: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.subtle12 },
   grab: {
     position: 'absolute', width: GRAB, height: GRAB,
     alignItems: 'center', justifyContent: 'center',
@@ -253,6 +246,6 @@ const styles = StyleSheet.create({
     color: colors.textSoft, textAlign: 'center', paddingHorizontal: 2,
   },
   skip: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.sm },
-  skipText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline' },
+  skipText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft, textDecorationLine: 'underline' },
   skipTextOn: { color: colors.accentText, textDecorationLine: 'none', fontWeight: '600' },
 });

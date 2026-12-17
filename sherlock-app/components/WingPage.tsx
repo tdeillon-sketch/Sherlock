@@ -47,24 +47,8 @@ export default function WingPage({
 
 const styles = StyleSheet.create({
   container: { paddingVertical: spacing.sm },
-  banner: {
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1, borderColor: colors.accent,
-    borderRadius: 14,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-    marginHorizontal: spacing.md, marginBottom: spacing.md,
-  },
-  bannerLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
-    color: colors.accentText, letterSpacing: 1.5, textTransform: 'uppercase',
-    marginBottom: spacing.xs,
-  },
-  bannerTitle: {
-    fontFamily: fonts.serif, fontSize: 20, color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  bannerHint: {
-    fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted,
-    fontStyle: 'italic', lineHeight: 18,
-  },
+  banner: { paddingHorizontal: spacing.sm, marginBottom: spacing.sm },
+  bannerLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.accentText, marginBottom: spacing.xs },
+  bannerTitle: { fontFamily: fonts.serif, fontSize: 22, lineHeight: 30, color: colors.text, marginBottom: spacing.xs },
+  bannerHint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
 });

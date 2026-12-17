@@ -1,27 +1,29 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, Pressable, StyleSheet,
-  Animated, useWindowDimensions, Modal,
+  AccessibilityInfo, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View,
+  type StyleProp, type ViewStyle,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, router } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
 import {
-  FICHES, TYPE_NAMES, TYPE_COLORS, FUN_FACTS,
+  FICHES, RANKS, TYPE_NAMES, FUN_FACTS,
   type EnqueteCase, type CitationCase, type FauxAmisCase, type DetailCase,
 } from '../../constants/dossiers';
 import {
   RANKS_EN, TYPE_NAMES_EN, FICHES_EN, CASES_EN, FUN_FACTS_EN,
   type EnqueteCaseEn, type CitationCaseEn, type FauxAmisCaseEn, type DetailCaseEn,
 } from '../../i18n/dossiers_en';
-import { useDossier, getRankInfo } from '../../hooks/useDossier';
+import { useDossier, getRankInfo, type PlayState, type RankInfo } from '../../hooks/useDossier';
 import { trackScreen } from '../../constants/firebase';
 import { useT, type Locale } from '../../i18n';
 import JournalCard from '../../components/JournalCard';
 import { hapticSuccess, hapticError } from '../../utils/haptics';
 import { withLevelGate } from '../../components/LockedFeature';
 import TabScrollView from '../../components/TabScrollView';
-import { IconDisc } from '../../components/AppIcon';
+import { FigureDisc } from '../../components/Figure';
+import { Part, Pill, TypeDisc } from '../../components/PageParts';
+import { typeColor } from '../../constants/data';
+import { DETECTIVES } from '../../constants/rooms';
 
 // ── Locale-aware lookups (field-level fallback) ──
 // In EN, prefer the EN translation; if a field is missing, fall back to FR.
@@ -41,21 +43,12 @@ function getFicheLocalized(id: string, locale: Locale) {
   };
 }
 
-// ── Avatar helpers: 2-letter monogram + a darker shade for the gradient disc ──
+// ── 2-letter monogram ──
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-function darken(hex: string, amt = 0.4): string {
-  const h = hex.replace('#', '');
-  if (h.length !== 6) return hex;
-  const n = parseInt(h, 16);
-  const r = Math.max(0, Math.round(((n >> 16) & 255) * (1 - amt)));
-  const g = Math.max(0, Math.round(((n >> 8) & 255) * (1 - amt)));
-  const b = Math.max(0, Math.round((n & 255) * (1 - amt)));
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
 function getTypeName(typeNum: number, locale: Locale): string {
@@ -119,246 +112,55 @@ function getFunFactLocalized(id: string, locale: Locale): string | undefined {
 }
 
 // ─────────────────────────────────────────────
-//  Petits composants réutilisables
+//  Shared pieces
 // ─────────────────────────────────────────────
 
-function TypeBadge({ typeNum, size = 'md' }: { typeNum: number; size?: 'sm' | 'md' }) {
-  const { locale } = useT();
-  const color = TYPE_COLORS[typeNum] ?? colors.accent;
-  const isSmall = size === 'sm';
+const quoted = (text: string, locale: Locale) => (locale === 'fr' ? `« ${text} »` : `“${text}”`);
+
+function ScreenTop({ title, onBack, right }: { title: string; onBack: () => void; right?: string }) {
+  const { t } = useT();
   return (
-    <View style={[styles.typeBadge, { backgroundColor: color + '33', borderColor: color }, isSmall && styles.typeBadgeSm]}>
-      <Text style={[styles.typeBadgeNum, { color }, isSmall && styles.typeBadgeNumSm]}>{typeNum}</Text>
-      {!isSmall && <Text style={[styles.typeBadgeName, { color }]} numberOfLines={1}>{getTypeName(typeNum, locale)}</Text>}
+    <View style={styles.top}>
+      <Pressable onPress={onBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')}>
+        <Text style={styles.backText}>‹</Text>
+      </Pressable>
+      <Text style={styles.topTitle} accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
+      <Text style={styles.topRight} maxFontSizeMultiplier={1.3}>{right}</Text>
     </View>
   );
 }
 
-function XpChip({ value }: { value: number }) {
-  const scale = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, tension: 120, friction: 6 }).start();
-  }, []);
-  return (
-    <Animated.View style={[styles.xpChip, { transform: [{ scale }] }]}>
-      <Text style={styles.xpChipText}>+{value} XP</Text>
-    </Animated.View>
-  );
-}
-
-// ── Rank + XP progression card (hero block at the top of the hub).
-//
-// Now gets more visual weight (bigger emoji, serif title, thicker bar,
-// explicit "next rank" preview) because the hub only has 2 play cards,
-// leaving room for progression to shine. ──
-function SherlockBar({ xp }: { xp: number }) {
-  const { t, locale } = useT();
-  const info = getRankInfo(xp);
-  const animWidth = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(animWidth, { toValue: info.progress, duration: 800, useNativeDriver: false }).start();
-  }, [info.progress]);
-
-  const xpToNext = info.next ? info.next.xpRequired - xp : 0;
-  const currentTitle = getRankTitle(info.current.title, info.current.id, locale);
-  const nextTitle = info.next ? getRankTitle(info.next.title, info.next.id, locale) : '';
-
-  return (
-    <View style={styles.sherlockBarWrap}>
-      <View style={styles.sherlockBarHeader}>
-        <View style={styles.sherlockBarRankRow}>
-          <Text style={styles.sherlockBarEmoji}>{info.current.emoji}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sherlockBarRankLabel}>{t('dossiers.rankCurrent')}</Text>
-            <Text style={styles.sherlockBarRankName}>{currentTitle}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.sherlockBarXPLabel}>{t('dossiers.rankXp')}</Text>
-            <Text style={styles.sherlockBarXPValue}>{xp}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.sherlockBarTrack}>
-        <Animated.View
-          style={[styles.sherlockBarFill, {
-            width: animWidth.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-          }]}
-        />
-      </View>
-
-      <View style={styles.sherlockBarFooter}>
-        {info.next ? (
-          <Text style={styles.sherlockBarNext}>
-            <Text style={{ color: colors.accentText, fontWeight: '700' }}>{xpToNext} XP</Text>
-            {` ${t('dossiers.rankUntil')} `}
-            <Text style={{ color: colors.text }}>{info.next.emoji} {nextTitle}</Text>
-          </Text>
-        ) : (
-          <Text style={styles.sherlockBarNext}>{t('dossiers.rankMax')}</Text>
-        )}
-      </View>
-    </View>
-  );
-}
-
-// ── Simple "celebration" overlay with bouncing emojis (cheap confetti) ──
-function CelebrationBurst() {
-  const items = ['🎉', '✨', '⭐', '🎊', '💫'];
-  const anims = useRef(items.map(() => new Animated.Value(0))).current;
-
-  useEffect(() => {
-    Animated.stagger(60, anims.map(a =>
-      Animated.spring(a, { toValue: 1, useNativeDriver: true, tension: 80, friction: 5 })
-    )).start();
-  }, []);
-
-  return (
-    <View style={styles.celebrationRow} pointerEvents="none">
-      {items.map((emoji, i) => (
-        <Animated.Text
-          key={i}
-          style={[
-            styles.celebrationEmoji,
-            {
-              transform: [
-                { scale: anims[i] },
-                {
-                  translateY: anims[i].interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [40, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          {emoji}
-        </Animated.Text>
-      ))}
-    </View>
-  );
-}
-
-// ─────────────────────────────────────────────
-//  Écrans de jeu (inchangés sauf en-tête)
-// ─────────────────────────────────────────────
-
-function EnqueteScreen({ cas, playState, onRevealNext, onSubmit }: {
-  cas: EnqueteCase; playState: any; onRevealNext: () => void; onSubmit: (type: number) => void;
+/**
+ * The possible answers. Before the answer, the one picked stays lit; once
+ * `answer` is given, the right one does, with a check mark, and a wrong pick
+ * keeps a cross.
+ */
+function TypeChoices({ types, picked = null, answer = null, onPick }: {
+  types: number[]; picked?: number | null; answer?: number | null; onPick: (type: number) => void;
 }) {
   const { t, locale } = useT();
-  const localCas = getCaseLocalized(cas, locale);
-  const canRevealMore = playState.revealedIndices < localCas.indices.length;
-  const answered = playState.answered;
-
+  const lit = answer ?? picked;
   return (
-    <View style={styles.playCard}>
-      <View style={styles.playFormatTag}>
-        <Text style={styles.playFormatText}>{t('dossiers.formatEnquete')}</Text>
-        <Text style={styles.playXpHint}>
-          {t('dossiers.xpIfCorrect', { n: localCas.xpValues[Math.min(playState.revealedIndices - 1, localCas.xpValues.length - 1)] })}
-        </Text>
-      </View>
-
-      {localCas.indices.slice(0, playState.revealedIndices).map((indice, idx) => (
-        <View key={idx} style={[styles.indiceRow, idx === playState.revealedIndices - 1 && styles.indiceRowNew]}>
-          <Text style={styles.indiceNum}>#{idx + 1}</Text>
-          <Text style={styles.indiceText}>{indice}</Text>
-        </View>
-      ))}
-
-      {!answered && canRevealMore && (
-        <Pressable onPress={onRevealNext} style={({ pressed }) => [styles.revealBtn, pressed && styles.revealBtnPressed]}>
-          <Text style={styles.revealBtnText}>
-            {t('dossiers.nextIndice', { n: localCas.xpValues[playState.revealedIndices] ?? 0 })}
-          </Text>
-        </Pressable>
-      )}
-
-      {!answered && (
-        <>
-          <Text style={styles.playPrompt}>{t('dossiers.promptType')}</Text>
-          <TypeGrid onSelect={onSubmit} disabled={false} correct={null} selected={null} />
-        </>
-      )}
-    </View>
-  );
-}
-
-function CitationScreen({ cas, playState, onSubmit }: {
-  cas: CitationCase; playState: any; onSubmit: (type: number) => void;
-}) {
-  const { t, locale } = useT();
-  const localCas = getCaseLocalized(cas, locale);
-  const answered = playState.answered;
-  const stableOptions = [cas.answer, ...cas.wrongOptions].sort((a, b) => {
-    const seed = cas.id.charCodeAt(0);
-    return (a * seed) % 9 - (b * seed) % 9;
-  });
-
-  return (
-    <View style={styles.playCard}>
-      <View style={styles.playFormatTag}>
-        <Text style={styles.playFormatText}>{t('dossiers.formatCitation')}</Text>
-        <Text style={styles.playXpHint}>{t('dossiers.citationXp')}</Text>
-      </View>
-
-      <View style={styles.quoteBlock}>
-        <Text style={styles.quoteText}>"{localCas.quote}"</Text>
-        <Text style={styles.quoteAuthor}>{localCas.author}</Text>
-      </View>
-
-      <Text style={styles.playPrompt}>{t('dossiers.promptCitationType')}</Text>
-
-      <View style={styles.citationOptions}>
-        {stableOptions.map(typeNum => {
-          const isCorrect = typeNum === cas.answer;
-          return (
-            <Pressable
-              key={typeNum}
-              onPress={() => !answered && onSubmit(typeNum)}
-              disabled={answered}
-              style={({ pressed }) => [
-                styles.citationOption,
-                answered && isCorrect && styles.optCorrect,
-                answered && !isCorrect && styles.optWrong,
-                pressed && !answered && styles.optPressed,
-              ]}
-            >
-              <TypeBadge typeNum={typeNum} />
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-function TypeGrid({ onSelect, disabled, correct, selected }: {
-  onSelect: (t: number) => void; disabled: boolean; correct: number | null; selected: number | null;
-}) {
-  const { locale } = useT();
-  return (
-    <View style={styles.typeGrid}>
-      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(typeNum => {
-        const isCorrect = correct !== null && typeNum === correct;
-        const isWrong = selected !== null && typeNum === selected && typeNum !== correct;
+    <View style={styles.choices}>
+      {types.map((type) => {
+        const name = getTypeName(type, locale);
+        const missed = answer !== null && picked === type && picked !== answer;
         return (
           <Pressable
-            key={typeNum}
-            onPress={() => !disabled && onSelect(typeNum)}
-            disabled={disabled}
+            key={type}
+            onPress={() => onPick(type)}
+            disabled={lit !== null}
+            accessibilityRole="button"
+            accessibilityLabel={answer === type ? `${name}. ${t('dossiers.a11yRight')}` : missed ? `${name}. ${t('dossiers.a11yMissed')}` : name}
+            accessibilityState={{ disabled: lit !== null, selected: picked === type }}
             style={({ pressed }) => [
-              styles.typeGridBtn,
-              isCorrect && styles.optCorrect,
-              isWrong && styles.optWrong,
-              pressed && !disabled && styles.optPressed,
+              styles.choice, types.length === 2 && styles.choiceHalf,
+              lit !== null && lit !== type && (missed ? styles.missed : styles.faded), pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.typeGridNum, isCorrect && styles.textCorrect, isWrong && styles.textWrong]}>{typeNum}</Text>
-            <Text style={[styles.typeGridName, isCorrect && styles.textCorrect]} numberOfLines={1}>
-              {getTypeName(typeNum, locale)}
+            <TypeDisc type={type} size={76} />
+            <Text style={[styles.choiceName, lit === type && styles.choiceNameLit]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3}>
+              {answer === type ? `✓ ${name}` : missed ? `✗ ${name}` : name}
             </Text>
           </Pressable>
         );
@@ -367,330 +169,313 @@ function TypeGrid({ onSelect, disabled, correct, selected }: {
   );
 }
 
-// Big bicolored choice button for the faux_amis question type.
-// Replaces the previous tiny TypeBadge button so the user clearly sees the
-// type number AND its name, with a generous tap surface.
-function FauxAmisChoiceBtn({
-  typeNum, selected, disabled, onPress,
-}: {
-  typeNum: number;
-  selected: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const { locale } = useT();
-  const color = TYPE_COLORS[typeNum] ?? colors.accent;
+// ── Rank: the stops of one thread ──
+function SherlockBar({ xp }: { xp: number }) {
+  const { t, locale } = useT();
+  const info = getRankInfo(xp);
+  const at = RANKS.findIndex((r) => r.id === info.current.id);
+  const reached = (at + (info.next ? info.progress : 0)) / (RANKS.length - 1);
+  const [fill] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(fill, { toValue: reached, duration: 800, useNativeDriver: false }).start();
+  }, [reached]);
+
+  const currentTitle = getRankTitle(info.current.title, info.current.id, locale);
+  const next = info.next
+    ? `${info.next.xpRequired - xp} XP ${t('dossiers.rankUntil')} ${getRankTitle(info.next.title, info.next.id, locale)}`
+    : t('dossiers.rankMax');
+
+  // The ranks are the stops of one thread.
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.fauxAmisChoiceBtn,
-        { borderColor: color, backgroundColor: color + '14' },
-        selected && { backgroundColor: color + '33', borderWidth: 2 },
-        pressed && !disabled && styles.optPressed,
-      ]}
-    >
-      <View style={[styles.fauxAmisChoiceNum, { backgroundColor: color }]}>
-        <Text style={styles.fauxAmisChoiceNumText}>{typeNum}</Text>
+    <View accessible accessibilityLabel={`${t('dossiers.rankCurrent')}${locale === 'fr' ? ' :' : ':'} ${currentTitle}. ${xp} XP. ${next}`}>
+      <View style={styles.rankThread}>
+        <View style={styles.rankLine} />
+        <Animated.View style={[styles.rankLine, styles.rankLineDone, { width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        {RANKS.map((r, i) => (
+          <View key={r.id} style={[styles.rankStop, i <= at && styles.rankStopDone, i === at && styles.rankStopNow]} />
+        ))}
       </View>
-      <Text
-        style={[styles.fauxAmisChoiceName, { color }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-      >
-        {getTypeName(typeNum, locale)}
-      </Text>
-    </Pressable>
+      <View style={styles.rankTexts}>
+        <Text style={styles.rankName}>{currentTitle}</Text>
+        <Text style={styles.rankNext}>{next}</Text>
+      </View>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────
+//  The four kinds of case
+// ─────────────────────────────────────────────
+
+function CaseHead({ format, xp }: { format: string; xp: string }) {
+  return (
+    <View style={styles.caseHead}>
+      <Text style={styles.caseFormat}>{format}</Text>
+      <Text style={styles.caseXp}>{xp}</Text>
+    </View>
+  );
+}
+
+const ALL_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+function EnqueteScreen({ cas, playState, onRevealNext, onSubmit }: {
+  cas: EnqueteCase; playState: PlayState; onRevealNext: () => void; onSubmit: (type: number) => void;
+}) {
+  const { t, locale } = useT();
+  const { indices, xpValues } = getCaseLocalized(cas, locale);
+  const { revealedIndices: shown, answered } = playState;
+  const worth = (n: number) => xpValues[Math.min(n, xpValues.length) - 1];
+
+  return (
+    <View>
+      <CaseHead format={t('dossiers.formatEnquete')} xp={t('dossiers.xpIfCorrect', { n: worth(shown) })} />
+
+      {/* The clues found so far, along one thread */}
+      <View style={styles.clues}>
+        {indices.slice(0, shown).map((clue, i) => (
+          <View key={i} style={styles.clue}>
+            <View style={styles.clueRail}>
+              {i < shown - 1 && <View style={styles.clueLine} />}
+              <View style={[styles.clueStop, i === shown - 1 && styles.clueStopNow]} />
+            </View>
+            <Text style={[styles.clueText, i === shown - 1 && styles.clueTextNow]}>{clue}</Text>
+          </View>
+        ))}
+      </View>
+
+      {!answered && shown < indices.length && (
+        <Pressable onPress={onRevealNext} accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Text style={styles.moreText}>{t('dossiers.nextIndice', { n: worth(shown) - worth(shown + 1) })}</Text>
+        </Pressable>
+      )}
+
+      <Text style={styles.prompt}>{t('dossiers.promptType')}</Text>
+      <TypeChoices types={ALL_TYPES} picked={playState.picked} answer={answered ? cas.answer : null} onPick={onSubmit} />
+    </View>
+  );
+}
+
+function CitationScreen({ cas, playState, onSubmit }: {
+  cas: CitationCase; playState: PlayState; onSubmit: (type: number) => void;
+}) {
+  const { t, locale } = useT();
+  const { quote, author } = getCaseLocalized(cas, locale);
+  // In the order of the types, so that the place says nothing of the answer.
+  const options = [cas.answer, ...cas.wrongOptions].sort((a, b) => a - b);
+
+  return (
+    <View>
+      <CaseHead format={t('dossiers.formatCitation')} xp={t('dossiers.citationXp')} />
+      <Text style={styles.quote}>{quoted(quote, locale)}</Text>
+      <Text style={styles.source}>{author}</Text>
+      <Text style={styles.prompt}>{t('dossiers.promptCitationType')}</Text>
+      <TypeChoices types={options} picked={playState.picked} answer={playState.answered ? cas.answer : null} onPick={onSubmit} />
+    </View>
   );
 }
 
 function FauxAmisScreen({ cas, playState, onSubmit }: {
-  cas: FauxAmisCase; playState: any; onSubmit: (side: 'a' | 'b', type: number) => void;
+  cas: FauxAmisCase; playState: PlayState; onSubmit: (side: 'a' | 'b', type: number) => void;
 }) {
   const { t, locale } = useT();
-  const localCas = getCaseLocalized(cas, locale);
+  const { descA, descB, keyDiff } = getCaseLocalized(cas, locale);
   const { fauxAmisAnswers, answered } = playState;
-  const correctA = answered && fauxAmisAnswers.a === cas.typeA;
-  const correctB = answered && fauxAmisAnswers.b === cas.typeB;
+  const types = [cas.typeA, cas.typeB].sort((a, b) => a - b);
 
   return (
-    <View style={styles.playCard}>
-      <View style={styles.playFormatTag}>
-        <Text style={styles.playFormatText}>{t('dossiers.formatFauxAmis')}</Text>
-        <Text style={styles.playXpHint}>{t('dossiers.xpFlat', { n: cas.xp })}</Text>
-      </View>
-      <Text style={styles.fauxAmisIntro}>
-        {t('dossiers.fauxAmisIntro')}
-      </Text>
-
-      <View style={[styles.fauxAmisBlock, answered && correctA && styles.fauxAmisBlockCorrect, answered && !correctA && styles.fauxAmisBlockWrong]}>
-        <Text style={styles.fauxAmisLabel}>{t('dossiers.fauxAmisProfileA')}</Text>
-        <Text style={styles.fauxAmisDesc}>{localCas.descA}</Text>
-        {!answered || fauxAmisAnswers.a === null ? (
-          <View style={styles.fauxAmisTypes}>
-            {[cas.typeA, cas.typeB].sort().map(t => (
-              <FauxAmisChoiceBtn
-                key={t}
-                typeNum={t}
-                selected={fauxAmisAnswers.a === t}
-                disabled={answered || fauxAmisAnswers.a !== null}
-                onPress={() => !answered && fauxAmisAnswers.a === null && onSubmit('a', t)}
-              />
-            ))}
-          </View>
-        ) : (
-          <TypeBadge typeNum={fauxAmisAnswers.a} />
-        )}
-      </View>
-
-      <View style={[styles.fauxAmisBlock, answered && correctB && styles.fauxAmisBlockCorrect, answered && !correctB && styles.fauxAmisBlockWrong]}>
-        <Text style={styles.fauxAmisLabel}>{t('dossiers.fauxAmisProfileB')}</Text>
-        <Text style={styles.fauxAmisDesc}>{localCas.descB}</Text>
-        {!answered || fauxAmisAnswers.b === null ? (
-          <View style={styles.fauxAmisTypes}>
-            {[cas.typeA, cas.typeB].sort().map(t => (
-              <FauxAmisChoiceBtn
-                key={t}
-                typeNum={t}
-                selected={fauxAmisAnswers.b === t}
-                disabled={answered || fauxAmisAnswers.b !== null}
-                onPress={() => !answered && fauxAmisAnswers.b === null && onSubmit('b', t)}
-              />
-            ))}
-          </View>
-        ) : (
-          <TypeBadge typeNum={fauxAmisAnswers.b} />
-        )}
-      </View>
-
-      {answered && (
-        <View style={styles.keyDiffBox}>
-          <Text style={styles.keyDiffLabel}>{t('dossiers.keyDiffLabel')}</Text>
-          <Text style={styles.keyDiffText}>{localCas.keyDiff}</Text>
+    <View>
+      <CaseHead format={t('dossiers.formatFauxAmis')} xp={t('dossiers.xpFlat', { n: cas.xp })} />
+      <Text style={styles.body}>{t('dossiers.fauxAmisIntro')}</Text>
+      {([
+        { side: 'a', title: t('dossiers.fauxAmisProfileA'), text: descA, answer: cas.typeA },
+        { side: 'b', title: t('dossiers.fauxAmisProfileB'), text: descB, answer: cas.typeB },
+      ] as const).map((p) => (
+        <View key={p.side}>
+          <Part title={p.title} text={p.text} />
+          <TypeChoices
+            types={types}
+            picked={fauxAmisAnswers[p.side]}
+            answer={answered ? p.answer : null}
+            onPick={(type) => onSubmit(p.side, type)}
+          />
         </View>
-      )}
+      ))}
+      {answered && <Part title={t('dossiers.keyDiffLabel')} text={keyDiff} />}
     </View>
   );
 }
 
 function DetailScreen({ cas, playState, onSubmit }: {
-  cas: DetailCase; playState: any; onSubmit: (type: number) => void;
+  cas: DetailCase; playState: PlayState; onSubmit: (type: number) => void;
 }) {
   const { t, locale } = useT();
-  const localCas = getCaseLocalized(cas, locale);
-  const answered = playState.answered;
+  const { scene, keyDetail } = getCaseLocalized(cas, locale);
+  const { answered } = playState;
   return (
-    <View style={styles.playCard}>
-      <View style={styles.playFormatTag}>
-        <Text style={styles.playFormatText}>{t('dossiers.formatDetail')}</Text>
-        <Text style={styles.playXpHint}>{t('dossiers.xpFlat', { n: cas.xp })}</Text>
-      </View>
-
-      <View style={styles.sceneBlock}>
-        <Text style={styles.sceneText}>{localCas.scene}</Text>
-      </View>
-
-      <Text style={styles.playPrompt}>{t('dossiers.promptDetailType')}</Text>
-
-      {!answered ? (
-        <TypeGrid onSelect={onSubmit} disabled={false} correct={null} selected={null} />
-      ) : (
-        <View style={styles.detailReveal}>
-          <Text style={styles.detailKeyLabel}>{t('dossiers.detailKeyLabel')}</Text>
-          <Text style={styles.detailKeyText}>{localCas.keyDetail}</Text>
-        </View>
-      )}
+    <View>
+      <CaseHead format={t('dossiers.formatDetail')} xp={t('dossiers.xpFlat', { n: cas.xp })} />
+      <Text style={styles.scene}>{scene}</Text>
+      <Text style={styles.prompt}>{t('dossiers.promptDetailType')}</Text>
+      <TypeChoices types={ALL_TYPES} picked={playState.picked} answer={answered ? cas.answer : null} onPick={onSubmit} />
+      {answered && <Part title={t('dossiers.detailKeyLabel')} text={keyDetail} />}
     </View>
   );
 }
 
 // ─────────────────────────────────────────────
-//  RevealScreen — enrichi avec fun fact
+//  The result of a case
 // ─────────────────────────────────────────────
 
+/** Right answer: a ring leaves the disc, once. */
+function Ripple({ color, size }: { color: string; size: number }) {
+  const [wave] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => {
+      if (alive && !still) Animated.timing(wave, { toValue: 1, duration: 900, useNativeDriver: true }).start();
+    });
+    return () => { alive = false; wave.stopAnimation(); };
+  }, [wave]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.ripple, {
+        width: size, height: size, borderRadius: size / 2, borderColor: color,
+        opacity: wave.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.9, 0] }),
+        transform: [{ scale: wave.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+      }]}
+    />
+  );
+}
+
 function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
-  playState: any;
+  playState: PlayState;
   onNext: () => void;
   onViewFiche: (id: string) => void;
   onBack: () => void;
   onQuit: () => void;
 }) {
   const { t, locale } = useT();
-  // Haptic feedback on reveal: success/error matching the answer.
+  const { correct, xpEarned } = playState;
   useEffect(() => {
-    if (playState.correct) hapticSuccess(); else hapticError();
+    if (correct) hapticSuccess(); else hapticError();
   }, []);
-  const c = playState.currentCase;
-  const ficheId = (c as any).ficheId as string | undefined;
+  const c = getCaseLocalized(playState.currentCase, locale);
+  const ficheId = 'ficheId' in c ? c.ficheId : undefined;
   const fiche = ficheId ? getFicheLocalized(ficheId, locale) : null;
-  const answerType = c.format === 'faux_amis' ? null : (c as any).answer as number;
   const funFact = ficheId ? getFunFactLocalized(ficheId, locale) : null;
-
-  // Locale-aware case content for the explanation/keyDiff body
-  const localC = getCaseLocalized(c, locale);
-  const explanationOrKeyDiff = (localC as any).explanation ?? (localC as any).keyDiff;
+  const types = c.format === 'faux_amis' ? [c.typeA, c.typeB] : [c.answer];
+  const size = types.length === 2 ? 104 : 136;
 
   return (
-    <View style={{ flex: 1 }}>
-      <View style={styles.screenHeader}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={styles.backBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.screenTitle}>{t('dossiers.headerTraining')}</Text>
-        <View style={{ width: 44 }} />
+    <TabScrollView style={styles.fill} contentContainerStyle={styles.page}>
+      <ScreenTop title={t('dossiers.headerTraining')} onBack={onBack} />
+
+      <View style={styles.result}>
+        <View style={styles.resultDiscs}>
+          {types.length === 2 && <View style={styles.resultThread} />}
+          {types.map((type) => (
+            <View key={type}>
+              {correct && <Ripple color={typeColor(type)} size={size} />}
+              <TypeDisc type={type} size={size} />
+            </View>
+          ))}
+        </View>
+        <Text style={styles.resultTitle} accessibilityRole="header">
+          {t(correct ? 'dossiers.revealCorrect' : 'dossiers.revealWrong')}
+        </Text>
+        <Text style={styles.resultType}>{types.map((type) => getTypeName(type, locale)).join(' · ')}</Text>
+        {xpEarned > 0 && <Text style={styles.resultXp}>+{xpEarned} XP</Text>}
       </View>
 
-      <TabScrollView style={styles.revealScroll} contentContainerStyle={styles.revealContent}>
-        {/* Big result */}
-        <View style={[styles.revealResult, playState.correct ? styles.revealCorrect : styles.revealWrong]}>
-          {playState.correct && <CelebrationBurst />}
-          <Text style={styles.revealResultIconBig}>{playState.correct ? '✓' : '✗'}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.revealResultLabel}>
-              {playState.correct ? t('dossiers.revealCorrect') : t('dossiers.revealWrong')}
-            </Text>
-            {playState.xpEarned > 0 && <XpChip value={playState.xpEarned} />}
+      <Part title={t('dossiers.lessonLabel')} text={c.format === 'faux_amis' ? c.keyDiff : c.explanation} />
+      {!!funFact && <Part title={t('dossiers.funFactLabel')} text={funFact} />}
+
+      {/* Suspect file unlocked */}
+      {fiche && correct && (
+        <Pressable
+          onPress={() => onViewFiche(fiche.id)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.found, pressed && styles.pressed]}
+        >
+          <Suspect name={fiche.name} type={fiche.type} size={52} />
+          <View style={styles.fill}>
+            <Text style={styles.foundLabel}>{t('dossiers.ficheUnlockLabel')}</Text>
+            <Text style={styles.foundName}>{fiche.name}</Text>
           </View>
-        </View>
-
-        {answerType && (
-          <View style={styles.revealTypeRow}>
-            <TypeBadge typeNum={answerType} />
-            <Text style={styles.revealTypeName}>{getTypeName(answerType, locale)}</Text>
-          </View>
-        )}
-
-        <View style={styles.revealExplanation}>
-          <Text style={styles.lessonLabel}>{t('dossiers.lessonLabel')}</Text>
-          <Text style={styles.revealExplanationText}>{explanationOrKeyDiff}</Text>
-        </View>
-
-        {/* Did you know? */}
-        {funFact && (
-          <View style={styles.funFactCard}>
-            <Text style={styles.funFactLabel}>{t('dossiers.funFactLabel')}</Text>
-            <Text style={styles.funFactText}>{funFact}</Text>
-          </View>
-        )}
-
-        {/* Suspect file unlocked */}
-        {fiche && playState.correct && (
-          <Pressable onPress={() => onViewFiche(fiche.id)} style={styles.ficheUnlockCard}>
-            <View style={[styles.ficheUnlockDot, { backgroundColor: TYPE_COLORS[fiche.type] }]} />
-            <View style={styles.ficheUnlockInfo}>
-              <Text style={styles.ficheUnlockLabel}>{t('dossiers.ficheUnlockLabel')}</Text>
-              <Text style={styles.ficheUnlockName}>{fiche.name}</Text>
-            </View>
-            <Text style={styles.ficheUnlockArrow}>›</Text>
-          </Pressable>
-        )}
-
-        {/* Buttons */}
-        <Pressable onPress={onNext} style={({ pressed }) => [styles.nextBtn, pressed && { opacity: 0.85 }]}>
-          <Text style={styles.nextBtnText}>{t('dossiers.nextCase')}</Text>
+          <Text style={styles.foundArrow}>→</Text>
         </Pressable>
+      )}
 
-        <Pressable onPress={onQuit} style={styles.quitBtn}>
-          <Text style={styles.quitBtnText}>{t('dossiers.quitTraining')}</Text>
-        </Pressable>
-      </TabScrollView>
-    </View>
+      <Pill style={styles.next} label={t('dossiers.nextCase')} onPress={onNext} />
+      <Pressable onPress={onQuit} accessibilityRole="button" style={({ pressed }) => [styles.quit, pressed && styles.pressed]}>
+        <Text style={styles.quitText}>{t('dossiers.quitTraining')}</Text>
+      </Pressable>
+    </TabScrollView>
   );
 }
 
 // ─────────────────────────────────────────────
-//  Pokédex Collection
+//  The casebook: nine types, five suspects each
 // ─────────────────────────────────────────────
+
+/** A suspect: initials on the colour of the type; still unknown, a circle. */
+function Suspect({ name, type, size }: { name?: string; type: number; size: number }) {
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  return (
+    <View style={[styles.suspect, round, name ? { backgroundColor: typeColor(type), borderWidth: 0 } : null]}>
+      <Text style={[styles.suspectText, { fontSize: size * 0.36 }, !name && styles.suspectUnknown]} allowFontScaling={false}>
+        {name ? initials(name) : '?'}
+      </Text>
+    </View>
+  );
+}
 
 function CollectionScreen({ unlockedFiches, onFiche, onBack }: {
   unlockedFiches: string[]; onFiche: (id: string) => void; onBack: () => void;
 }) {
   const { t, locale } = useT();
-  const { width } = useWindowDimensions();
-  const cols = width >= 768 ? 6 : 4;
-  const cellSize = (width - spacing.md * 2 - (cols - 1) * spacing.sm) / cols;
-  const remaining = FICHES.length - unlockedFiches.length;
+  const found = unlockedFiches.length;
+  const remaining = FICHES.length - found;
 
   return (
-    <TabScrollView style={styles.collectionScroll} contentContainerStyle={styles.collectionContent}>
-      <View style={styles.screenHeader}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={styles.backBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.screenTitle}>{t('dossiers.pokedexHeaderTitle')}</Text>
-        <Text style={styles.collectionCount}>{unlockedFiches.length}/{FICHES.length}</Text>
-      </View>
+    <TabScrollView style={styles.fill} contentContainerStyle={styles.page}>
+      <ScreenTop title={t('dossiers.pokedexHeaderTitle')} onBack={onBack} right={`${found}/${FICHES.length}`} />
 
-      {/* Progress hint */}
-      <View style={styles.pokedexHint}>
-        <View style={styles.pokedexHintBar}>
-          <View
-            style={[
-              styles.pokedexHintFill,
-              { width: `${(unlockedFiches.length / FICHES.length) * 100}%` },
-            ]}
-          />
-        </View>
-        <Text style={styles.pokedexHintText}>
-          {unlockedFiches.length === FICHES.length
-            ? t('dossiers.pokedexComplete')
-            : (remaining > 1
-                ? t('dossiers.pokedexRemainingPlural', { n: remaining })
-                : t('dossiers.pokedexRemaining', { n: remaining }))}
-        </Text>
+      <View style={styles.progress}>
+        <View style={[styles.progressDone, { width: `${(found / FICHES.length) * 100}%` }]} />
       </View>
+      <Text style={styles.progressText}>
+        {remaining <= 0
+          ? t('dossiers.pokedexComplete')
+          : t(remaining > 1 ? 'dossiers.pokedexRemainingPlural' : 'dossiers.pokedexRemaining', { n: remaining })}
+      </Text>
 
-      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(typeNum => {
-        const typeFiches = FICHES.filter(f => f.type === typeNum);
-        const typeUnlocked = typeFiches.filter(f => unlockedFiches.includes(f.id)).length;
+      {ALL_TYPES.map((type) => {
+        const suspects = FICHES.filter((f) => f.type === type);
         return (
-          <View key={typeNum} style={styles.collectionTypeGroup}>
-            <View style={styles.collectionTypeHeader}>
-              <View style={[styles.collectionTypeDot, { backgroundColor: TYPE_COLORS[typeNum] }]} />
-              <Text style={styles.collectionTypeLabel}>
-                {t('dossiers.pokedexTypeLabel', { n: typeNum, name: getTypeName(typeNum, locale) })}
+          <View key={type} style={styles.family}>
+            <View style={styles.familyHead}>
+              <TypeDisc type={type} size={40} />
+              <Text style={styles.familyName} accessibilityRole="header">{getTypeName(type, locale)}</Text>
+              <Text style={styles.familyCount}>
+                {suspects.filter((f) => unlockedFiches.includes(f.id)).length}/{suspects.length}
               </Text>
-              <Text style={styles.collectionTypeCount}>{typeUnlocked}/{typeFiches.length}</Text>
             </View>
-
-            <View style={styles.pokedexGrid}>
-              {typeFiches.map(fiche => {
-                const unlocked = unlockedFiches.includes(fiche.id);
-                const localFiche = unlocked ? getFicheLocalized(fiche.id, locale) : null;
-                const displayName = localFiche?.name ?? fiche.name;
+            <View style={styles.suspects}>
+              {suspects.map(({ id }) => {
+                const name = unlockedFiches.includes(id) ? getFicheLocalized(id, locale)?.name : undefined;
                 return (
                   <Pressable
-                    key={fiche.id}
-                    onPress={() => unlocked && onFiche(fiche.id)}
-                    disabled={!unlocked}
-                    style={[
-                      styles.pokedexCell,
-                      { width: cellSize, height: cellSize },
-                      unlocked
-                        ? { borderColor: TYPE_COLORS[typeNum], backgroundColor: TYPE_COLORS[typeNum] + '22' }
-                        : styles.pokedexCellLocked,
-                    ]}
+                    key={id}
+                    onPress={() => onFiche(id)}
+                    disabled={!name}
+                    accessibilityRole="button"
+                    accessibilityLabel={name ?? t('dossiers.suspectUnknown')}
+                    style={({ pressed }) => [styles.suspectCell, pressed && styles.pressed]}
                   >
-                    {unlocked ? (
-                      <>
-                        <LinearGradient
-                          colors={[TYPE_COLORS[typeNum], darken(TYPE_COLORS[typeNum])]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={styles.pokedexAvatar}
-                        >
-                          <Text style={styles.pokedexInitial}>{initials(displayName)}</Text>
-                        </LinearGradient>
-                        <Text style={styles.pokedexName} numberOfLines={1}>{displayName}</Text>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={styles.pokedexLockEmoji}>🔒</Text>
-                        <Text style={styles.pokedexLockText}>???</Text>
-                      </>
-                    )}
+                    <Suspect name={name} type={type} size={54} />
+                    {!!name && <Text style={styles.suspectName} numberOfLines={2} maxFontSizeMultiplier={1.2}>{name}</Text>}
                   </Pressable>
                 );
               })}
@@ -703,72 +488,40 @@ function CollectionScreen({ unlockedFiches, onFiche, onBack }: {
 }
 
 // ─────────────────────────────────────────────
-//  Fiche détail
+//  One suspect
 // ─────────────────────────────────────────────
 
 function FicheScreen({ ficheId, onBack }: { ficheId: string; onBack: () => void }) {
   const { t, locale } = useT();
   const fiche = getFicheLocalized(ficheId, locale);
   if (!fiche) return null;
-  const typeColor = TYPE_COLORS[fiche.type];
   const funFact = getFunFactLocalized(fiche.id, locale);
 
   return (
-    <TabScrollView style={styles.ficheScroll} contentContainerStyle={styles.ficheContent}>
-      <View style={styles.screenHeader}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={styles.backBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.screenTitle}>{t('dossiers.ficheTitle')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
+    <TabScrollView style={styles.fill} contentContainerStyle={styles.page}>
+      <ScreenTop title={t('dossiers.ficheTitle')} onBack={onBack} />
 
-      <View style={[styles.ficheHero, { borderColor: typeColor }]}>
-        <LinearGradient
-          colors={[typeColor, darken(typeColor)]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.ficheAvatar}
-        >
-          <Text style={styles.ficheAvatarLetter}>{initials(fiche.name)}</Text>
-        </LinearGradient>
-        <Text style={styles.ficheName}>{fiche.name}</Text>
-        <TypeBadge typeNum={fiche.type} />
-      </View>
-
-      <View style={styles.ficheQuoteBlock}>
-        <Text style={styles.ficheQuote}>"{fiche.quote}"</Text>
-        <Text style={styles.ficheQuoteSource}>{fiche.quoteSource}</Text>
-      </View>
-
-      <View style={styles.ficheInfoCard}>
-        <View style={styles.ficheInfoRow}>
-          <Text style={styles.ficheInfoLabel}>{t('dossiers.ficheCoreFear')}</Text>
-          <Text style={styles.ficheInfoValue}>{fiche.coreFear}</Text>
+      {/* The suspect and the type, on one thread */}
+      <View style={styles.result}>
+        <View style={styles.resultDiscs}>
+          <View style={styles.resultThread} />
+          <Suspect name={fiche.name} type={fiche.type} size={104} />
+          <TypeDisc type={fiche.type} size={104} />
         </View>
-        <View style={styles.ficheInfoDivider} />
-        <View style={styles.ficheInfoRow}>
-          <Text style={styles.ficheInfoLabel}>{t('dossiers.ficheCoreDesire')}</Text>
-          <Text style={styles.ficheInfoValue}>{fiche.coreDesire}</Text>
-        </View>
+        <Text style={styles.resultTitle} accessibilityRole="header">{fiche.name}</Text>
+        <Text style={styles.resultType}>{getTypeName(fiche.type, locale)}</Text>
       </View>
 
-      <View style={styles.ficheWhyCard}>
-        <Text style={styles.ficheWhyLabel}>{t('dossiers.ficheWhy')}</Text>
-        <Text style={styles.ficheWhyText}>{fiche.whyThisType}</Text>
-      </View>
+      <Text style={[styles.quote, styles.ficheQuote]}>{quoted(fiche.quote, locale)}</Text>
+      <Text style={styles.source}>{fiche.quoteSource}</Text>
 
-      {funFact && (
-        <View style={styles.funFactCard}>
-          <Text style={styles.funFactLabel}>{t('dossiers.funFactLabel')}</Text>
-          <Text style={styles.funFactText}>{funFact}</Text>
-        </View>
-      )}
+      <Part title={t('dossiers.ficheCoreFear')} text={fiche.coreFear} />
+      <Part title={t('dossiers.ficheCoreDesire')} text={fiche.coreDesire} />
+      <Part title={t('dossiers.ficheWhy')} text={fiche.whyThisType} />
+      {!!funFact && <Part title={t('dossiers.funFactLabel')} text={funFact} />}
 
       {/* Public figures: a reading of their public image, not a verdict */}
-      <Text style={[styles.disclaimer, { marginHorizontal: spacing.md, marginBottom: spacing.xl }]}>
-        {t('dossiers.disclaimer')}
-      </Text>
+      <Text style={[styles.disclaimer, styles.ficheDisclaimer]}>{t('dossiers.disclaimer')}</Text>
     </TabScrollView>
   );
 }
@@ -801,52 +554,34 @@ function HubScreen({
         <Text style={styles.hubHeroSub}>{t('dossiers.hubSubtitle')}</Text>
       </View>
 
-      {/* Sherlock rank card — XP progression + next rank preview */}
       <SherlockBar xp={progress.totalXP} />
 
-      {/* Training mode — the main entry, in the brand orange */}
-      <Pressable
-        onPress={onStartEntrainement}
-        style={({ pressed }) => [styles.modeCard, styles.modeFeatured, pressed && { opacity: 0.85 }]}
-      >
-        <LinearGradient
-          colors={[colors.accentStrong, colors.accentDeep]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.modeGradient}
-        >
-          <View style={styles.modeRow}>
-            <IconDisc name="training" size={48} style={styles.modeDiscOnAccent} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.modeTitle, styles.modeTitleOnAccent]}>{t('dossiers.trainingTitle')}</Text>
-              <Text style={[styles.modeDesc, styles.modeDescOnAccent]}>{t('dossiers.trainingDesc')}</Text>
-            </View>
-            <Text style={[styles.modeChevron, styles.modeChevronOnAccent]}>→</Text>
-          </View>
-        </LinearGradient>
-      </Pressable>
+      {/* Two discs on one thread: play, and what was found */}
+      <View style={styles.pair}>
+        <View style={styles.pairThread} />
+        {([
+          { key: 'training', color: colors.accent, title: t('dossiers.trainingTitle'), desc: t('dossiers.trainingShort'), go: onStartEntrainement },
+          {
+            key: 'casebook', color: typeColor(5), title: t('dossiers.pokedexTitle'), go: onCollection,
+            desc: t('dossiers.pokedexDesc', { unlocked: progress.unlockedFiches.length, total: FICHES.length }),
+          },
+        ] as const).map((d) => (
+          <Pressable
+            key={d.key}
+            onPress={d.go}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.title}. ${d.desc}`}
+            style={({ pressed }) => [styles.way, pressed && styles.wayPressed]}
+          >
+            <FigureDisc drawing={DETECTIVES[d.key]} color={d.color} size={120} />
+            <Text style={styles.wayTitle} maxFontSizeMultiplier={1.5}>{d.title}</Text>
+            <Text style={styles.wayDesc} maxFontSizeMultiplier={1.5}>{d.desc}</Text>
+          </Pressable>
+        ))}
+      </View>
 
-      {/* Mon journal — the question of the day */}
+      {/* Mon journal: the question of the day */}
       <JournalCard />
-
-      {/* Casebook shortcut */}
-      <Pressable
-        onPress={onCollection}
-        style={({ pressed }) => [styles.modeCard, pressed && { opacity: 0.85 }]}
-      >
-        <View style={styles.modeBody}>
-          <View style={styles.modeRow}>
-            <IconDisc name="casebook" size={48} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.modeTitle}>{t('dossiers.pokedexTitle')}</Text>
-              <Text style={styles.modeDesc}>
-                {t('dossiers.pokedexDesc', { unlocked: progress.unlockedFiches.length, total: FICHES.length })}
-              </Text>
-            </View>
-            <Text style={[styles.modeChevron, { color: '#d4a03c' }]}>→</Text>
-          </View>
-        </View>
-      </Pressable>
 
       {/* Public figures: a reading of their public image, not a verdict */}
       <Text style={styles.disclaimer}>{t('dossiers.disclaimer')}</Text>
@@ -855,11 +590,11 @@ function HubScreen({
 }
 
 // ─────────────────────────────────────────────
-//  PlayingScreen — header simplifié
+//  A case being played
 // ─────────────────────────────────────────────
 
 function PlayingScreen({ playState, onRevealNext, onSubmit, onFauxAmis, onConfirm, onBack }: {
-  playState: any;
+  playState: PlayState;
   onRevealNext: () => void;
   onSubmit: (v: number) => void;
   onFauxAmis: (side: 'a' | 'b', t: number) => void;
@@ -868,63 +603,47 @@ function PlayingScreen({ playState, onRevealNext, onSubmit, onFauxAmis, onConfir
 }) {
   const { t } = useT();
   const c = playState.currentCase;
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   return (
-    <View style={styles.playingContainer}>
-      <View style={styles.playingHeader}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={styles.backBtnText}>‹</Text>
-        </Pressable>
-        <Text style={styles.playingTitle} numberOfLines={1}>{t('dossiers.headerTraining')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      <TabScrollView style={styles.playScroll} contentContainerStyle={styles.playScrollContent}>
-        {c.format === 'enquete' && (
-          <EnqueteScreen cas={c} playState={playState} onRevealNext={onRevealNext} onSubmit={onSubmit} />
-        )}
-        {c.format === 'citation' && (
-          <CitationScreen cas={c} playState={playState} onSubmit={onSubmit} />
-        )}
-        {c.format === 'faux_amis' && (
-          <FauxAmisScreen cas={c} playState={playState} onSubmit={onFauxAmis} />
-        )}
-        {c.format === 'detail' && (
-          <DetailScreen cas={c} playState={playState} onSubmit={onSubmit} />
-        )}
-
-        {playState.answered && (
-          <Pressable onPress={onConfirm} style={({ pressed }) => [styles.confirmBtn, pressed && { opacity: 0.85 }]}>
-            <Text style={styles.confirmBtnText}>{t('dossiers.seeResult')}</Text>
-          </Pressable>
-        )}
-      </TabScrollView>
-    </View>
+    // A new case starts from the top of the page. Once answered, the page
+    // moves to what appeared below: the key and the button to the result.
+    <TabScrollView
+      key={c.id}
+      ref={page}
+      onContentSizeChange={() => { if (playState.answered) page.current?.scrollToEnd({ animated: true }); }}
+      style={styles.fill}
+      contentContainerStyle={styles.page}
+    >
+      <ScreenTop title={t('dossiers.headerTraining')} onBack={onBack} />
+      {c.format === 'enquete' && <EnqueteScreen cas={c} playState={playState} onRevealNext={onRevealNext} onSubmit={onSubmit} />}
+      {c.format === 'citation' && <CitationScreen cas={c} playState={playState} onSubmit={onSubmit} />}
+      {c.format === 'faux_amis' && <FauxAmisScreen cas={c} playState={playState} onSubmit={onFauxAmis} />}
+      {c.format === 'detail' && <DetailScreen cas={c} playState={playState} onSubmit={onSubmit} />}
+      {playState.answered && <Pill style={styles.next} label={t('dossiers.seeResult')} onPress={onConfirm} />}
+    </TabScrollView>
   );
 }
 
 // ─────────────────────────────────────────────
-//  Rank-up celebration modal
+//  A new rank
 // ─────────────────────────────────────────────
 
-function RankUpModal({ rank, onClose }: {
-  rank: { id: number; title: string; emoji: string } | null;
-  onClose: () => void;
-}) {
+function RankUpModal({ rank, onClose }: { rank: RankInfo['current'] | null; onClose: () => void }) {
   const { t, locale } = useT();
   useEffect(() => { if (rank) hapticSuccess(); }, [rank]);
   if (!rank) return null;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.rankUpBackdrop}>
-        <View style={styles.rankUpCard}>
-          <CelebrationBurst />
-          <Text style={styles.rankUpEmoji}>{rank.emoji}</Text>
+        <View style={styles.rankUpCard} accessibilityViewIsModal>
+          <View>
+            <Ripple color={colors.accent} size={120} />
+            <FigureDisc drawing={DETECTIVES.training} color={colors.accent} size={120} />
+          </View>
           <Text style={styles.rankUpLabel}>{t('dossiers.rankUpTitle')}</Text>
           <Text style={styles.rankUpName}>{getRankTitle(rank.title, rank.id, locale)}</Text>
-          <Pressable onPress={onClose} style={({ pressed }) => [styles.rankUpBtn, pressed && { opacity: 0.85 }]}>
-            <Text style={styles.rankUpBtnText}>{t('dossiers.rankUpCta')}</Text>
-          </Pressable>
+          <Pill style={styles.next} label={t('dossiers.rankUpCta')} onPress={onClose} />
         </View>
       </View>
     </Modal>
@@ -1046,358 +765,124 @@ function CelebritiesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loadingContainer: { flex: 1, backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
+  loadingText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft },
+  fill: { flex: 1 },
+  pressed: { opacity: 0.7 },
+  faded: { opacity: 0.28 },
+  missed: { opacity: 0.65 },
 
-  // ── Rank-up modal ──
-  rankUpBackdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
-    alignItems: 'center', justifyContent: 'center', padding: spacing.lg,
+  // ── Every screen of the game ──
+  page: { paddingTop: spacing.xxl + spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  top: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -spacing.sm, marginBottom: spacing.md },
+  back: { width: 48, height: 44, justifyContent: 'center', paddingLeft: spacing.sm },
+  backText: { fontFamily: fonts.sans, fontSize: 30, lineHeight: 34, color: colors.text },
+  topTitle: { flex: 1, textAlign: 'center', fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text },
+  topRight: { minWidth: 48, textAlign: 'right', paddingRight: spacing.sm, fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+
+  body: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft },
+  quote: { fontFamily: fonts.serifItalic, fontSize: 22, lineHeight: 32, color: colors.text },
+  ficheQuote: { marginTop: spacing.md },
+  next: { marginTop: spacing.xl },
+  source: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginTop: spacing.sm },
+
+
+  // ── A case ──
+  caseHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.sm, marginBottom: spacing.md },
+  caseFormat: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.accentText },
+  caseXp: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
+  prompt: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 29, color: colors.text, textAlign: 'center', marginTop: spacing.xl },
+  scene: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 29, color: colors.text },
+
+  clues: { marginTop: spacing.xs },
+  clue: { flexDirection: 'row', gap: spacing.md, paddingBottom: spacing.md },
+  clueRail: { width: 16, alignItems: 'center', paddingTop: 7 },
+  clueLine: { position: 'absolute', top: 12, bottom: -24, width: 1, backgroundColor: colors.subtle25 },
+  clueStop: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  clueStopNow: { width: 16, height: 16, borderRadius: 8, marginTop: -2 },
+  clueText: { flex: 1, fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft },
+  clueTextNow: { color: colors.text, fontSize: 16, lineHeight: 25 },
+  more: {
+    alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg,
+    borderRadius: 22, borderWidth: 1, borderColor: colors.subtle25,
   },
+  moreText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.text, textAlign: 'center' },
+
+  choices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: spacing.md, marginTop: spacing.lg, marginHorizontal: -spacing.sm },
+  choice: { width: '33.33%', alignItems: 'center', paddingHorizontal: 2 },
+  choiceHalf: { width: '42%' },
+  choiceName: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, textAlign: 'center', marginTop: 6 },
+  choiceNameLit: { color: colors.white, fontWeight: '700' },
+
+  // ── The result, and a suspect's page ──
+  result: { alignItems: 'center', marginTop: spacing.md, marginBottom: spacing.sm },
+  resultDiscs: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl },
+  resultThread: { position: 'absolute', left: 52, right: 52, height: 1, backgroundColor: colors.subtle25 },
+  ripple: { position: 'absolute', borderWidth: 2 },
+  resultTitle: { fontFamily: fonts.serifItalic, fontSize: 30, lineHeight: 40, color: colors.white, textAlign: 'center', marginTop: spacing.lg },
+  resultType: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.textSoft, textAlign: 'center' },
+  resultXp: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.accentText, marginTop: 6 },
+
+  found: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    marginTop: spacing.lg, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.subtle12,
+  },
+  foundLabel: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
+  foundName: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.text },
+  foundArrow: { fontFamily: fonts.sans, fontSize: 20, color: colors.accentText },
+  quit: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  quitText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft },
+
+  // ── The casebook ──
+  progress: { height: 1, backgroundColor: colors.subtle25, marginTop: spacing.sm },
+  progressDone: { height: 3, marginTop: -1, borderRadius: 1.5, backgroundColor: colors.accent },
+  progressText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, textAlign: 'center', marginTop: spacing.sm },
+  family: { marginTop: spacing.xl },
+  familyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  familyName: { flex: 1, fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.text },
+  familyCount: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  suspects: { flexDirection: 'row', marginHorizontal: -6 },
+  suspectCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  suspect: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.subtle25 },
+  suspectText: { fontFamily: fonts.serif, color: colors.white },
+  suspectUnknown: { color: colors.textMuted },
+  suspectName: { fontFamily: fonts.sans, fontSize: 11, lineHeight: 15, color: colors.textSoft, textAlign: 'center', marginTop: 5 },
+  ficheDisclaimer: { marginTop: spacing.xl, paddingHorizontal: 0 },
+
+  // ── New rank ──
+  rankUpBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   rankUpCard: {
-    width: '100%', maxWidth: 340, alignItems: 'center',
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.accent,
-    paddingVertical: spacing.xl, paddingHorizontal: spacing.lg, gap: spacing.sm,
+    width: '100%', maxWidth: 340, alignItems: 'center', backgroundColor: colors.bg,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.subtle25,
+    paddingTop: spacing.xl, paddingBottom: spacing.lg, paddingHorizontal: spacing.lg,
   },
-  rankUpEmoji: { fontSize: 56, marginBottom: spacing.xs },
-  rankUpLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', letterSpacing: 1.5,
-    textTransform: 'uppercase', color: colors.accentText,
-  },
-  rankUpName: {
-    fontFamily: fonts.serif, fontSize: 24, color: colors.text, textAlign: 'center',
-    marginBottom: spacing.md,
-  },
-  rankUpBtn: {
-    backgroundColor: colors.accent, borderRadius: radius.full,
-    paddingVertical: 12, paddingHorizontal: spacing.xl, alignItems: 'center',
-  },
-  rankUpBtnText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.white },
+  rankUpLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft, textAlign: 'center', marginTop: spacing.lg },
+  rankUpName: { fontFamily: fonts.serifItalic, fontSize: 30, lineHeight: 40, color: colors.white, textAlign: 'center' },
 
   // ── Hub ──
   hubScroll: { flex: 1 },
   hubContent: { paddingTop: spacing.xxl + spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.xxl + spacing.xl, gap: spacing.md },
   hubHero: { paddingHorizontal: spacing.sm, marginBottom: spacing.sm },
   hubHeroTitle: { fontFamily: fonts.serif, fontSize: 28, color: colors.text, marginBottom: 4 },
-  hubHeroSub: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
+  hubHeroSub: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft },
 
-  // ── Sherlock rank card (enlarged from the thin bar it used to be) ──
-  sherlockBarWrap: {
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-    gap: spacing.sm,
-  },
-  sherlockBarHeader: { marginBottom: 2 },
-  sherlockBarRankRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-  },
-  sherlockBarEmoji: { fontSize: 36 },
-  sherlockBarRankLabel: {
-    fontFamily: fonts.sans, fontSize: 10, fontWeight: '700',
-    color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase',
-  },
-  sherlockBarRankName: {
-    fontFamily: fonts.serif, fontSize: 20, color: colors.text, marginTop: 2,
-  },
-  sherlockBarXPLabel: {
-    fontFamily: fonts.sans, fontSize: 10, fontWeight: '700',
-    color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase',
-  },
-  sherlockBarXPValue: {
-    fontFamily: fonts.serif, fontSize: 20, color: colors.accentText, marginTop: 2, fontWeight: '700',
-  },
-  sherlockBarTrack: {
-    height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden',
-  },
-  sherlockBarFill: { height: 8, backgroundColor: colors.accent, borderRadius: 4 },
-  sherlockBarFooter: { alignItems: 'center' },
-  sherlockBarNext: {
-    fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted,
-  },
-
+  rankThread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 20, marginHorizontal: spacing.sm },
+  rankLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.subtle25 },
+  rankLineDone: { right: undefined, height: 2, backgroundColor: colors.accent },
+  rankStop: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.textMuted, backgroundColor: colors.bg },
+  rankStopDone: { borderColor: colors.accent, backgroundColor: colors.accent },
+  rankStopNow: { width: 18, height: 18, borderRadius: 9 },
+  rankTexts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.sm, marginTop: 6, paddingHorizontal: spacing.sm },
+  rankName: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text },
+  rankNext: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
   disclaimer: {
     fontFamily: fonts.sans, fontSize: 11.5, lineHeight: 17,
     color: colors.textMuted, marginTop: spacing.sm, paddingHorizontal: spacing.xs,
   },
 
-  // Mode cards
-  modeCard: { borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
-  modeBody: { backgroundColor: colors.surface, padding: spacing.md },
-  modeFeatured: { borderColor: 'transparent' },
-  modeGradient: { padding: spacing.md },
-  modeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  modeDiscOnAccent: { backgroundColor: '#ffffff26' },
-  modeTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, marginBottom: 2 },
-  modeDesc: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, lineHeight: 18 },
-  modeChevron: { fontSize: 22, fontWeight: '300', color: colors.textMuted, paddingHorizontal: spacing.sm },
-  modeTitleOnAccent: { color: colors.white },
-  modeDescOnAccent: { color: colors.white },
-  modeChevronOnAccent: { color: colors.white },
-
-  // ── Generic screen header ──
-  screenHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: spacing.xxl + spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
-  },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  backBtnText: { fontFamily: fonts.sans, fontSize: 28, color: colors.text, lineHeight: 32 },
-  screenTitle: { fontFamily: fonts.serif, fontSize: 16, color: colors.text, flex: 1, textAlign: 'center' },
-
-  // ── Playing ──
-  playingContainer: { flex: 1, backgroundColor: colors.bg },
-  playingHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: spacing.xxl + spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
-  },
-  playingTitle: { fontFamily: fonts.serif, fontSize: 16, color: colors.text, flex: 1, textAlign: 'center' },
-  playScroll: { flex: 1 },
-  playScrollContent: { padding: spacing.md, paddingBottom: spacing.xxl + spacing.xl, gap: spacing.md },
-
-  playCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.md, borderWidth: 1, borderColor: colors.border, gap: spacing.md,
-  },
-  playFormatTag: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border,
-  },
-  playFormatText: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '700', color: colors.accentText },
-  playXpHint: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted },
-  playPrompt: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, marginVertical: spacing.sm },
-
-  // Indices
-  indiceRow: {
-    flexDirection: 'row', gap: spacing.md, padding: spacing.md,
-    backgroundColor: colors.bg, borderRadius: radius.sm,
-  },
-  indiceRowNew: { borderLeftWidth: 3, borderLeftColor: colors.accent },
-  indiceNum: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, width: 24 },
-  indiceText: { flex: 1, fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft },
-  revealBtn: {
-    backgroundColor: colors.bg, padding: spacing.md, borderRadius: radius.sm,
-    borderWidth: 1, borderColor: colors.border, alignItems: 'center',
-  },
-  revealBtnPressed: { backgroundColor: colors.bgLight },
-  revealBtnText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, fontWeight: '600' },
-
-  // Citation
-  quoteBlock: { padding: spacing.md, backgroundColor: colors.bg, borderRadius: radius.sm, borderLeftWidth: 3, borderLeftColor: colors.accent },
-  quoteText: { fontFamily: fonts.serifItalic, fontSize: 16, lineHeight: 24, color: colors.text },
-  quoteAuthor: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted, marginTop: spacing.sm, fontStyle: 'italic' },
-  citationOptions: { gap: spacing.sm },
-  citationOption: {
-    padding: spacing.sm, backgroundColor: colors.bg, borderRadius: radius.sm,
-    borderWidth: 1, borderColor: colors.border, alignItems: 'flex-start',
-  },
-
-  // Type grid
-  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  typeGridBtn: {
-    width: '31%', padding: spacing.sm, alignItems: 'center', backgroundColor: colors.bg,
-    borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border,
-  },
-  typeGridNum: { fontFamily: fonts.sans, fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 2 },
-  typeGridName: { fontFamily: fonts.sans, fontSize: 10, color: colors.textMuted },
-
-  // Type badge
-  typeBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm,
-    paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1,
-  },
-  typeBadgeSm: { paddingHorizontal: 6, paddingVertical: 3 },
-  typeBadgeNum: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' },
-  typeBadgeNumSm: { fontSize: 12 },
-  typeBadgeName: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' },
-
-  // Faux amis
-  fauxAmisIntro: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, lineHeight: 19 },
-  fauxAmisBlock: { padding: spacing.md, backgroundColor: colors.bg, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, gap: spacing.sm },
-  fauxAmisBlockCorrect: { borderColor: colors.success, backgroundColor: 'rgba(76,175,80,0.08)' },
-  fauxAmisBlockWrong: { borderColor: colors.error, backgroundColor: 'rgba(233,69,96,0.08)' },
-  fauxAmisLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, letterSpacing: 0.5 },
-  fauxAmisDesc: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft },
-  fauxAmisTypes: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  fauxAmisTypeBtn: { padding: spacing.xs, borderRadius: radius.sm },
-  fauxAmisTypeBtnSelected: { backgroundColor: colors.accentFill },
-  // Big choice button (Option A — pastille colorée + nom du type).
-  // With the articles stripped from TYPE_NAMES the labels now fit on a
-  // single line at a comfortable size; adjustsFontSizeToFit on the <Text>
-  // is the belt-and-suspenders for the longest name ("Perfectionniste"
-  // at 15 chars) on narrow screens.
-  fauxAmisChoiceBtn: {
-    flex: 1,
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.md, paddingHorizontal: spacing.sm,
-    borderRadius: radius.md, borderWidth: 1,
-    minHeight: 60,
-  },
-  fauxAmisChoiceNum: {
-    width: 34, height: 34, borderRadius: 17,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  fauxAmisChoiceNumText: {
-    fontFamily: fonts.sans, fontSize: 17, fontWeight: '800', color: colors.white,
-  },
-  fauxAmisChoiceName: {
-    flex: 1,
-    fontFamily: fonts.sans, fontSize: 15, fontWeight: '700',
-  },
-  keyDiffBox: { padding: spacing.md, backgroundColor: colors.accentFill, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.accent },
-  keyDiffLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, marginBottom: spacing.xs },
-  keyDiffText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
-
-  // Detail
-  sceneBlock: { padding: spacing.md, backgroundColor: colors.bg, borderRadius: radius.sm, borderLeftWidth: 3, borderLeftColor: colors.accent },
-  sceneText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft, fontStyle: 'italic' },
-  detailReveal: { padding: spacing.md, backgroundColor: colors.accentFill, borderRadius: radius.sm },
-  detailKeyLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, marginBottom: spacing.xs },
-  detailKeyText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text },
-
-  // Common
-  optCorrect: { backgroundColor: 'rgba(76,175,80,0.15)', borderColor: colors.success },
-  optWrong: { backgroundColor: 'rgba(233,69,96,0.15)', borderColor: colors.error },
-  optPressed: { opacity: 0.7 },
-  textCorrect: { color: colors.success },
-  textWrong: { color: colors.error },
-
-  confirmBtn: {
-    backgroundColor: colors.accent, padding: spacing.md, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md,
-  },
-  confirmBtnText: { fontFamily: fonts.sans, fontSize: 16, fontWeight: '700', color: colors.white },
-
-  // Reveal
-  revealScroll: { flex: 1 },
-  revealContent: { padding: spacing.md, paddingBottom: spacing.xxl + spacing.xl, gap: spacing.md },
-  revealResult: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    padding: spacing.lg, borderRadius: radius.lg, position: 'relative',
-  },
-  revealCorrect: { backgroundColor: 'rgba(76,175,80,0.12)', borderWidth: 1.5, borderColor: colors.success },
-  revealWrong: { backgroundColor: 'rgba(233,69,96,0.10)', borderWidth: 1.5, borderColor: colors.error },
-  revealResultIconBig: { fontSize: 44, fontWeight: '700' as any, color: colors.text },
-  revealResultLabel: { fontFamily: fonts.serif, fontSize: 22, color: colors.text, marginBottom: spacing.xs },
-
-  revealTypeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm },
-  revealTypeName: { fontFamily: fonts.serif, fontSize: 18, color: colors.text },
-  revealExplanation: {
-    padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.sm,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  lessonLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 6 },
-  revealExplanationText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 22, color: colors.textSoft },
-
-  funFactCard: {
-    padding: spacing.md, backgroundColor: '#d4a03c1a',
-    borderWidth: 1, borderColor: '#d4a03c66', borderRadius: radius.md,
-  },
-  funFactLabel: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: '#d4a03c', marginBottom: spacing.xs, letterSpacing: 0.5 },
-  funFactText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 20, color: colors.textSoft, fontStyle: 'italic' },
-
-  ficheUnlockCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.accent,
-  },
-  ficheUnlockDot: { width: 16, height: 16, borderRadius: 8 },
-  ficheUnlockInfo: { flex: 1 },
-  ficheUnlockLabel: { fontFamily: fonts.sans, fontSize: 11, color: colors.accentText, fontWeight: '700', letterSpacing: 0.5 },
-  ficheUnlockName: { fontFamily: fonts.serif, fontSize: 16, color: colors.text, marginTop: 2 },
-  ficheUnlockArrow: { fontFamily: fonts.sans, fontSize: 22, color: colors.accentText },
-
-  nextBtn: {
-    backgroundColor: colors.accent, padding: spacing.md, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.sm,
-  },
-  nextBtnText: { fontFamily: fonts.sans, fontSize: 16, fontWeight: '700', color: colors.white },
-
-  quitBtn: {
-    padding: spacing.md, alignItems: 'center', marginTop: spacing.xs,
-  },
-  quitBtnText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
-
-  // XP chip
-  xpChip: {
-    backgroundColor: colors.accent, paddingHorizontal: spacing.sm, paddingVertical: 4,
-    borderRadius: radius.full, alignSelf: 'flex-start',
-  },
-  xpChipText: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: colors.white },
-
-  // Celebration
-  celebrationRow: {
-    position: 'absolute', top: -10, right: 12, flexDirection: 'row', gap: 4,
-  },
-  celebrationEmoji: { fontSize: 24 },
-
-  // ── Pokédex ──
-  collectionScroll: { flex: 1 },
-  collectionContent: { paddingBottom: spacing.xxl + spacing.xl },
-  collectionCount: { width: 60, textAlign: 'right', fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
-
-  pokedexHint: {
-    marginHorizontal: spacing.md, padding: spacing.md, backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.md,
-  },
-  pokedexHintBar: { height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden', marginBottom: spacing.xs },
-  pokedexHintFill: { height: 6, backgroundColor: colors.accent, borderRadius: 3 },
-  pokedexHintText: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted, textAlign: 'center' },
-
-  collectionTypeGroup: { paddingHorizontal: spacing.md, marginBottom: spacing.lg },
-  collectionTypeHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  collectionTypeDot: { width: 10, height: 10, borderRadius: 5 },
-  collectionTypeLabel: { flex: 1, fontFamily: fonts.sans, fontSize: 13, fontWeight: '700', color: colors.text },
-  collectionTypeCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted },
-
-  pokedexGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  pokedexCell: {
-    borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
-    padding: 4,
-  },
-  pokedexCellLocked: { backgroundColor: colors.surface, borderColor: colors.border, opacity: 0.5 },
-  pokedexAvatar: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 6,
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)',
-  },
-  pokedexInitial: { fontFamily: fonts.serif, fontSize: 17, fontWeight: '700' as any, color: colors.white, letterSpacing: 0.5 },
-  pokedexName: { fontFamily: fonts.sans, fontSize: 9, color: colors.textSoft, textAlign: 'center' },
-  pokedexLockEmoji: { fontSize: 18, marginBottom: 4 },
-  pokedexLockText: { fontFamily: fonts.sans, fontSize: 10, color: colors.textMuted },
-
-  // ── Fiche ──
-  ficheScroll: { flex: 1 },
-  ficheContent: { paddingBottom: spacing.xxl + spacing.xl },
-  ficheHero: {
-    margin: spacing.md, padding: spacing.lg, alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 2,
-  },
-  ficheAvatar: {
-    width: 84, height: 84, borderRadius: 42,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)',
-  },
-  ficheAvatarLetter: { fontFamily: fonts.serif, fontSize: 32, fontWeight: '700' as any, color: colors.white, letterSpacing: 1 },
-  ficheName: { fontFamily: fonts.serif, fontSize: 22, color: colors.text },
-  ficheQuoteBlock: {
-    marginHorizontal: spacing.md, marginBottom: spacing.md, padding: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md, borderLeftWidth: 3, borderLeftColor: colors.accent,
-  },
-  ficheQuote: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 23, color: colors.text },
-  ficheQuoteSource: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, marginTop: spacing.sm, fontStyle: 'italic' },
-  ficheInfoCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.md, padding: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  ficheInfoRow: { gap: spacing.xs },
-  ficheInfoLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, letterSpacing: 0.5 },
-  ficheInfoValue: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft },
-  ficheInfoDivider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.md },
-  ficheWhyCard: {
-    marginHorizontal: spacing.md, padding: spacing.md, marginBottom: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  ficheWhyLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.accentText, letterSpacing: 0.5, marginBottom: spacing.sm },
-  ficheWhyText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 22, color: colors.textSoft },
+  pair: { flexDirection: 'row', marginTop: spacing.md },
+  pairThread: { position: 'absolute', top: 60, left: '25%', right: '25%', height: 1, backgroundColor: colors.subtle25 },
+  way: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.sm },
+  wayPressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  wayTitle: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.text, textAlign: 'center', marginTop: 12 },
+  wayDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, textAlign: 'center', marginTop: 2 },
 });

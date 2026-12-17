@@ -22,6 +22,7 @@ import * as Google from 'expo-auth-session/providers/google';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import Constants from 'expo-constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import {
   auth, signInAnon, signInWithGoogleIdToken, signInWithAppleIdToken, ensureUserDoc,
@@ -54,6 +55,8 @@ async function generateAppleNonce(): Promise<{ raw: string; hashed: string }> {
 }
 
 export default function AuthScreen({ onSuccess, mode = 'gate', onClose }: Props) {
+  // The screen can fill the phone: nothing to tap under the status bar.
+  const insets = useSafeAreaInsets();
   const isModal = mode === 'modal' || mode === 'reauth';
   const isReauth = mode === 'reauth';
   // Re-authentication: only the provider of the current account.
@@ -193,12 +196,12 @@ export default function AuthScreen({ onSuccess, mode = 'gate', onClose }: Props)
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel={t('auth.close')}
-          style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
+          style={({ pressed }) => [styles.closeBtn, { top: insets.top + spacing.sm }, pressed && { opacity: 0.6 }]}
         >
           <Text style={styles.closeBtnText}>✕</Text>
         </Pressable>
       )}
-      <View style={styles.inner}>
+      <View style={[styles.inner, { paddingTop: insets.top + spacing.xxl + spacing.sm }]}>
         {/* ── Language toggle (top of screen) ── */}
         <View style={styles.langToggle}>
           <Pressable
@@ -330,7 +333,7 @@ const styles = StyleSheet.create({
   continueBtn: { marginTop: spacing.lg, minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
   continueBtnText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft, textDecorationLine: 'underline' },
   closeBtn: {
-    position: 'absolute', top: spacing.lg, right: spacing.md, zIndex: 2,
+    position: 'absolute', right: spacing.md, zIndex: 2,
     width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
   },
   closeBtnText: { fontSize: 20, color: colors.textMuted },

@@ -3,7 +3,6 @@ import {
   View, Text, ScrollView, Pressable, StyleSheet,
   useWindowDimensions, TextInput, Alert, Animated, AccessibilityInfo,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
 import { TYPES, typeColor } from '../../constants/data';
@@ -19,8 +18,8 @@ import DeepenFlow from '../../components/DeepenFlow';
 import DeepenCard from '../../components/DeepenCard';
 import { instinctName } from '../../constants/instincts';
 import {
-  buildInstinctRounds, buildTriptychRounds, scoreInstincts, scoreTriptych, stepsToSave,
-  type DeepenKind, type DeepenRound, type Deepening,
+  buildInstinctGroups, buildTriptychGroups, scoreInstincts, scoreTriptych, stepsToSave,
+  type DeepenAnswers, type DeepenGroup, type DeepenKind, type Deepening,
 } from '../../constants/deepen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AdaptiveResult } from '../../hooks/useAdaptiveQuiz';
@@ -35,12 +34,16 @@ import { deName } from '../../utils/frenchName';
 import { requireAccount, openSignIn } from '../../constants/authGate';
 import TabScrollView from '../../components/TabScrollView';
 import { EnneagramEmblem } from '../../components/EnneagramCircle';
-import AppIcon, { IconDisc, type AppIconName } from '../../components/AppIcon';
+import AppIcon, { type AppIconName } from '../../components/AppIcon';
+import { FigureDisc } from '../../components/Figure';
+import { Part, Pill, TypeDisc } from '../../components/PageParts';
+import { CLOSE, PEOPLE } from '../../constants/rooms';
 
 // You first: it is where Home says to start.
-const SUBJECTS: { key: QuizSubject; icon: AppIconName; tint: string; titleKey: string; descKey: string }[] = [
-  { key: 'self',   icon: 'self', tint: colors.accent, titleKey: 'subject.selfTitle',  descKey: 'subject.selfDesc' },
-  { key: 'enfant', icon: 'child', tint: typeColor(5),  titleKey: 'subject.childTitle', descKey: 'subject.childDesc' },
+const SUBJECTS: { key: 'self' | 'enfant' | 'proche'; drawing: string; tint: string; titleKey: string; descKey: string; shortKey: string }[] = [
+  { key: 'self',   drawing: PEOPLE.self,  tint: colors.accent, titleKey: 'subject.selfTitle',   descKey: 'subject.selfDesc',   shortKey: 'subject.selfShort' },
+  { key: 'enfant', drawing: PEOPLE.child, tint: typeColor(5),  titleKey: 'subject.childTitle',  descKey: 'subject.childDesc',  shortKey: 'subject.childShort' },
+  { key: 'proche', drawing: PEOPLE.close, tint: typeColor(4),  titleKey: 'subject.procheTitle', descKey: 'subject.procheDesc', shortKey: 'subject.procheShort' },
 ];
 
 /** Top bar title: who the test is about. */
@@ -50,11 +53,6 @@ const subjectTitle = (icon: AppIconName, title: string) => (
     <Text style={styles.quizTopBarTitle}>{title}</Text>
   </View>
 );
-
-const TYPE_COLORS: Record<number, string> = {
-  1: '#6b8f71', 2: '#c0713a', 3: '#d4a437', 4: '#7b68b5',
-  5: '#4a90d9', 6: '#5b9e8f', 7: '#e07b54', 8: '#c0443a', 9: '#8fa68f',
-};
 
 /** Where the result starts on screen, under the title and the progress bar. */
 const RESULT_TOP = 130;
@@ -225,15 +223,18 @@ export default function QuizScreen() {
   // Kept for the result they were taken on, dropped with it.
   const [deepState, setDeepState] = useState<{ for: typeof result; steps: Deepening } | null>(null);
   const deep = deepState && deepState.for === result ? deepState.steps : null;
-  const [deepening, setDeepening] = useState<{ for: typeof result; kind: DeepenKind; rounds: DeepenRound[] } | null>(null);
+  const [deepening, setDeepening] = useState<{ for: typeof result; kind: DeepenKind; groups: DeepenGroup[] } | null>(null);
   const startDeepening = (kind: DeepenKind) => {
     if (!result || !ageBand) return;
     hapticLight();
+    // A combined view (regard croisé) holds shares of 100, a test about 12 points.
+    const base: Record<number, number> = {};
+    result.allScores.forEach((s) => { base[s.type] = s.score * (result.combined ? 0.12 : 1); });
     setDeepening({
       for: result, kind,
-      rounds: kind === 'instinct'
-        ? buildInstinctRounds(ageBand)
-        : buildTriptychRounds(result.topType, ageBand, new Set(result.shownIds)),
+      groups: kind === 'instinct'
+        ? buildInstinctGroups(ageBand)
+        : buildTriptychGroups(result.topType, ageBand, base),
     });
   };
   // Back on the result, at the card the step started from (the result is
@@ -251,18 +252,16 @@ export default function QuizScreen() {
       });
     });
   };
-  const finishDeepening = (kind: DeepenKind, rounds: DeepenRound[]) => {
+  const finishDeepening = (kind: DeepenKind, groups: DeepenGroup[], answers: DeepenAnswers) => {
     leaveDeepening();
     if (!result) return;
-    // A combined view (regard croisé) holds shares of 100, a test about 12 points.
-    const base: Record<number, number> = {};
-    result.allScores.forEach((s) => { base[s.type] = s.score * (result.combined ? 0.12 : 1); });
     const added: Deepening = kind === 'instinct'
-      ? scoreInstincts(rounds) : scoreTriptych(result.topType, base, rounds);
+      ? scoreInstincts(groups, answers) : scoreTriptych(result.topType, groups, answers);
     setDeepState({ for: result, steps: { ...(deep ?? {}), ...added } });
     hapticSuccess();
     AccessibilityInfo.announceForAccessibility(
       added.instinctEven ? t('deepen.instinct.even')
+        : added.triptychEven ? t('deepen.triptych.even')
         : added.instincts ? `${t('deepen.instinct.kicker')} : ${instinctName(added.instincts[0], locale)}`
           : `${t('deepen.triptych.kicker')} : ${(added.triptych ?? []).join(', ')}`,
     );
@@ -306,57 +305,30 @@ export default function QuizScreen() {
           <Text style={styles.startTitle} accessibilityRole="header">{t('subject.title')}</Text>
           <Text style={styles.startSub}>{t('subject.subtitle')}</Text>
 
-          <View style={styles.tiles}>
-            {SUBJECTS.map((s) => (
-              <Pressable
-                key={s.key}
-                onPress={() => { hapticLight(); selectSubject(s.key); }}
-                accessibilityRole="button"
-                accessibilityLabel={`${t(s.titleKey)}. ${t(s.descKey)}`}
-                style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
-              >
-                <LinearGradient
-                  colors={[s.tint + '66', s.tint + '1a']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0.6, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <IconDisc name={s.icon} size={64} />
-                <Text style={styles.tileTitle}>{t(s.titleKey)}</Text>
-                <Text style={styles.tileDesc}>{t(s.descKey)}</Text>
-              </Pressable>
-            ))}
+          {/* Three discs on one thread. Typing someone close opens at level 2
+              (after a first test): shown greyed before, with what opens it. */}
+          <View style={styles.trio}>
+            <View style={styles.trioThread} />
+            {SUBJECTS.map((s) => {
+              const closed = s.key === 'proche' && !isUnlocked('proche', level);
+              const desc = t(closed ? 'locked.procheHint' : s.shortKey);
+              return (
+                <Pressable
+                  key={s.key}
+                  disabled={closed}
+                  onPress={() => { hapticLight(); if (s.key === 'proche') goToProcheMode(); else selectSubject(s.key); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: closed }}
+                  accessibilityLabel={`${t(s.titleKey)}. ${closed ? desc : t(s.descKey)}`}
+                  style={({ pressed }) => [styles.who, pressed && styles.whoPressed]}
+                >
+                  <FigureDisc drawing={s.drawing} color={closed ? colors.bgLight : s.tint} size={96} style={closed && styles.whoClosed} />
+                  <Text style={[styles.whoTitle, closed && { color: colors.textMuted }]} maxFontSizeMultiplier={1.5}>{t(s.titleKey)}</Text>
+                  <Text style={styles.whoDesc} maxFontSizeMultiplier={1.5}>{desc}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-
-          {/* Typing someone close opens at level 2 (after a first test):
-              shown greyed before, with what opens it. */}
-          {isUnlocked('proche', level) ? (
-            <Pressable
-              onPress={() => { hapticLight(); goToProcheMode(); }}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.startRow, pressed && styles.tilePressed]}
-            >
-              <IconDisc name="close" size={48} />
-              <View style={styles.modeText}>
-                <Text style={styles.modeTitle}>{t('subject.procheTitle')}</Text>
-                <Text style={styles.startRowDesc}>{t('subject.procheDesc')}</Text>
-              </View>
-              <Text style={styles.startRowArrow}>›</Text>
-            </Pressable>
-          ) : (
-            <View
-              style={[styles.startRow, styles.modeCardLocked]}
-              accessible
-              accessibilityState={{ disabled: true }}
-              accessibilityLabel={`${t('subject.procheTitle')}. ${t('locked.procheHint')}`}
-            >
-              <IconDisc name="close" size={48} style={styles.lockedFade} />
-              <View style={styles.modeText}>
-                <Text style={[styles.modeTitle, styles.lockedFade]}>{t('subject.procheTitle')}</Text>
-                <Text style={styles.startRowDesc}>{t('locked.procheHint')}</Text>
-              </View>
-            </View>
-          )}
 
           {childProfiles.length > 0 && (
             <Pressable
@@ -414,20 +386,10 @@ export default function QuizScreen() {
   //  PHASE: proche_mode (il répond / je le décris)
   // ─────────────────────────────────────────────
   if (phase === 'proche_mode') {
-    const choice = (icon: AppIconName, title: string, desc: string, subject: QuizSubject) => (
-      <Pressable
-        onPress={() => { hapticLight(); selectSubject(subject); }}
-        accessibilityRole="button"
-        accessibilityLabel={`${title}. ${desc}`}
-        style={({ pressed }) => [styles.modeCard, pressed && styles.modeCardPressed]}
-      >
-        <IconDisc name={icon} size={56} style={styles.modeIcon} />
-        <View style={styles.modeText}>
-          <Text style={styles.modeTitle}>{title}</Text>
-          <Text style={styles.modeDesc}>{desc}</Text>
-        </View>
-      </Pressable>
-    );
+    const ways = [
+      { subject: 'proche-self', drawing: CLOSE.answers, tint: typeColor(4), title: t('proche.selfTitle'), desc: t('proche.selfDesc') },
+      { subject: 'proche-obs', drawing: CLOSE.observe, tint: typeColor(9), title: t('proche.obsTitle'), desc: t('proche.obsDesc') },
+    ] as const;
     return (
       <View style={styles.narrowContainer}>
         <View style={styles.quizTopBar}>
@@ -446,8 +408,22 @@ export default function QuizScreen() {
           <View style={styles.startInner}>
             <Text style={styles.startTitle} accessibilityRole="header">{t('proche.title')}</Text>
             <Text style={styles.startSub}>{t('proche.subtitle')}</Text>
-            {choice('answers', t('proche.selfTitle'), t('proche.selfDesc'), 'proche-self')}
-            {choice('observe', t('proche.obsTitle'), t('proche.obsDesc'), 'proche-obs')}
+            <View style={[styles.trio, styles.pair]}>
+              <View style={[styles.trioThread, styles.pairThread]} />
+              {ways.map((w) => (
+                <Pressable
+                  key={w.subject}
+                  onPress={() => { hapticLight(); selectSubject(w.subject); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${w.title}. ${w.desc}`}
+                  style={({ pressed }) => [styles.who, pressed && styles.whoPressed]}
+                >
+                  <FigureDisc drawing={w.drawing} color={w.tint} size={120} />
+                  <Text style={styles.whoTitle} maxFontSizeMultiplier={1.5}>{w.title}</Text>
+                  <Text style={styles.whoDesc} maxFontSizeMultiplier={1.5}>{w.desc}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         </TabScrollView>
       </View>
@@ -459,22 +435,15 @@ export default function QuizScreen() {
   // ─────────────────────────────────────────────
   if (phase === 'second_intro') {
     return (
-      <View style={styles.selectContainer}>
-        <View style={styles.selectInner}>
-          <IconDisc name="close" size={88} style={styles.introIcon} />
+      <TabScrollView style={styles.selectContainer} contentContainerStyle={styles.introContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <FigureDisc drawing={CLOSE.pass} color={typeColor(4)} size={136} style={styles.introDisc} />
           <Text style={styles.selectTitle}>{t('second.introTitle')}</Text>
           <Text style={styles.selectSub}>{t('second.introBody')}</Text>
-          <Pressable
-            onPress={() => { hapticLight(); beginSecondQuestions(); }}
-            style={({ pressed }) => [styles.saveBtn, { width: '100%' }, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.saveBtnText}>{t('second.introStart')}</Text>
-          </Pressable>
-          <Pressable onPress={leaveSecondOpinion} style={styles.skipBtn}>
-            <Text style={styles.skipBtnText}>{t('second.introCancel')}</Text>
-          </Pressable>
+          <Pill label={t('second.introStart')} onPress={() => { hapticLight(); beginSecondQuestions(); }} />
+          <Later label={t('second.introCancel')} onPress={leaveSecondOpinion} />
         </View>
-      </View>
+      </TabScrollView>
     );
   }
 
@@ -486,7 +455,7 @@ export default function QuizScreen() {
     return (
       <View style={styles.narrowContainer}>
         <View style={styles.quizTopBar}>
-          <Pressable onPress={leaveSecondOpinion} style={styles.quizBackBtn}>
+          <Pressable onPress={leaveSecondOpinion} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.quizBackBtn}>
             <Text style={styles.quizBackBtnText}>‹</Text>
           </Pressable>
           {subjectTitle('close', t('subject.procheTitle'))}
@@ -497,9 +466,6 @@ export default function QuizScreen() {
           contentContainerStyle={styles.narrowScroll}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={[styles.progressCaption, { marginTop: spacing.md }]}>
-            {t('second.pageN', { n: secondPageIndex + 1 })}
-          </Text>
           <View style={styles.questionArea}>
             <AdaptiveQuestion
               page={secondCurrentPage}
@@ -511,6 +477,7 @@ export default function QuizScreen() {
               <View style={{ width: 100 }} />
               <Pressable
                 onPress={() => { hapticLight(); advanceSecondPage(); }}
+                accessibilityRole="button"
                 style={({ pressed }) => [styles.navBtn, styles.navBtnPrimary, pressed && { opacity: 0.85 }]}
               >
                 <Text style={styles.navBtnPrimaryText}>
@@ -532,22 +499,15 @@ export default function QuizScreen() {
   // ─────────────────────────────────────────────
   if (phase === 'cross_intro') {
     return (
-      <View style={styles.selectContainer}>
-        <View style={styles.selectInner}>
-          <IconDisc name="close" size={88} style={styles.introIcon} />
+      <TabScrollView style={styles.selectContainer} contentContainerStyle={styles.introContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <FigureDisc drawing={CLOSE.pass} color={typeColor(4)} size={136} style={styles.introDisc} />
           <Text style={styles.selectTitle}>{t('cross.introTitle')}</Text>
           <Text style={styles.selectSub}>{t('cross.introBody')}</Text>
-          <Pressable
-            onPress={() => { hapticLight(); beginCross(); }}
-            style={({ pressed }) => [styles.saveBtn, { width: '100%' }, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.saveBtnText}>{t('cross.introStart')}</Text>
-          </Pressable>
-          <Pressable onPress={cancelCross} style={styles.skipBtn}>
-            <Text style={styles.skipBtnText}>{t('cross.introCancel')}</Text>
-          </Pressable>
+          <Pill label={t('cross.introStart')} onPress={() => { hapticLight(); beginCross(); }} />
+          <Later label={t('cross.introCancel')} onPress={cancelCross} />
         </View>
-      </View>
+      </TabScrollView>
     );
   }
   if (phase === 'cross_result' && crossBase && crossOther && crossCombined) {
@@ -579,14 +539,14 @@ export default function QuizScreen() {
   //  Optional step in progress (over the result it starts from)
   // ─────────────────────────────────────────────
   if (phase === 'result' && result && ageBand && deepening && deepening.for === result) {
-    const { kind } = deepening;
+    const { kind, groups } = deepening;
     return (
       <DeepenFlow
         key={kind}
         kind={kind}
         band={ageBand}
-        initialRounds={deepening.rounds}
-        onDone={(rounds) => finishDeepening(kind, rounds)}
+        groups={groups}
+        onDone={(answers) => finishDeepening(kind, groups, answers)}
         onCancel={leaveDeepening}
       />
     );
@@ -628,7 +588,7 @@ export default function QuizScreen() {
 
   const topBar = (
     <View style={styles.quizTopBar}>
-      <Pressable onPress={handleBack} style={styles.quizBackBtn}>
+      <Pressable onPress={handleBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.quizBackBtn}>
         <Text style={styles.quizBackBtnText}>‹</Text>
       </Pressable>
       {subjectHeader}
@@ -637,26 +597,12 @@ export default function QuizScreen() {
   );
 
   // Progression : stepIndex / estimatedTotal
-  const progress =
-    phase === 'result' ? 1 :
-    Math.min(stepIndex / Math.max(1, estimatedTotal), 0.98);
-
-  const progressCaption =
-    phase === 'questions' && currentPage
-      ? (currentPage.kind === 'wing' ? t('quiz.lastStep') : t('quiz.pageN', { n: pageIndex + 1 }))
-      : null;
+  const progress = Math.min(stepIndex / Math.max(1, estimatedTotal), 0.98);
 
   const progressBar = (
-    <View>
-      <View style={styles.progressTrack}>
-        <LinearGradient
-          colors={[colors.accent, '#e8a06a']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[styles.progressFill, { width: `${progress * 100}%` as any }]}
-        />
-      </View>
-      {progressCaption && <Text style={styles.progressCaption}>{progressCaption}</Text>}
+    <View style={styles.progressTrack}>
+      {/* On the result, only the line is left. */}
+      {phase === 'questions' && <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />}
     </View>
   );
 
@@ -699,13 +645,15 @@ export default function QuizScreen() {
         )}
         <View style={styles.navRow}>
           {pageIndex > 0 ? (
-            <Pressable onPress={goToPrevPage} style={({ pressed }) => [styles.navBtn, styles.navBtnGhost, pressed && { opacity: 0.7 }]}>
+            <Pressable onPress={goToPrevPage} accessibilityRole="button" accessibilityLabel={t('common.previous')} style={({ pressed }) => [styles.navBtn, styles.navBtnGhost, pressed && { opacity: 0.7 }]}>
               <Text style={styles.navBtnGhostText}>← {t('common.previous')}</Text>
             </Pressable>
           ) : <View style={{ width: 100 }} />}
           <Pressable
             onPress={() => { hapticLight(); advancePage(); }}
             disabled={!canAdvance}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canAdvance }}
             style={({ pressed }) => [
               styles.navBtn,
               styles.navBtnPrimary,
@@ -751,10 +699,8 @@ export default function QuizScreen() {
       >
         {/* A level just opened with this result */}
         {levelUp && levelUp.for === result && (
-          <View style={styles.levelUpCard}>
-            <Text style={styles.levelUpTitle} accessibilityLabel={t('levels.openedTitle', { n: levelUp.n })}>
-              {'🗝️ '}{t('levels.openedTitle', { n: levelUp.n })}
-            </Text>
+          <View style={styles.levelUp}>
+            <Text style={styles.levelUpTitle}>{t('levels.openedTitle', { n: levelUp.n })}</Text>
             <Text style={styles.levelUpBody}>{levelBody(levelUp.n)}</Text>
           </View>
         )}
@@ -796,63 +742,33 @@ export default function QuizScreen() {
 
         {/* Gentle reminder to create an account (anonymous users only) */}
         {nudgeCount != null && isAnonymousUser() && (
-          <View style={styles.nudgeCard}>
-            <Text style={styles.nudgeText}>{t('quiz.nudgeText', { n: nudgeCount })}</Text>
-            <View style={styles.nudgeRow}>
-              <Pressable
-                onPress={() => {
-                  setNudgeCount(null);
-                  if (subject === 'self') openSignIn();
-                  else requireAccount(goToSaveProfile);
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.nudgeCta, pressed && { opacity: 0.85 }]}
-              >
-                <Text style={styles.nudgeCtaText}>{t('quiz.nudgeCta')}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setNudgeCount(null)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.nudgeLater, pressed && { opacity: 0.6 }]}
-              >
-                <Text style={styles.nudgeLaterText}>{t('quiz.nudgeLater')}</Text>
-              </Pressable>
-            </View>
-          </View>
+          <Part style={styles.after} text={t('quiz.nudgeText', { n: nudgeCount })}>
+            <Pill
+              line
+              style={styles.nudgeCta}
+              label={t('quiz.nudgeCta')}
+              onPress={() => {
+                setNudgeCount(null);
+                if (subject === 'self') openSignIn();
+                else requireAccount(goToSaveProfile);
+              }}
+            />
+            <Later label={t('quiz.nudgeLater')} onPress={() => setNudgeCount(null)} />
+          </Part>
         )}
 
         {/* Regard croisé : l'autre parent refait le test de l'enfant */}
         {subject === 'enfant' && !result.combined && (
-          <Pressable
-            onPress={() => { hapticLight(); startCross(); }}
-            style={({ pressed }) => [styles.secondCta, pressed && { opacity: 0.85 }]}
-          >
-            <IconDisc name="close" size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.secondCtaText}>{t('cross.cta')}</Text>
-              <Text style={styles.secondCtaHint}>{t('cross.ctaHint')}</Text>
-            </View>
-            <Text style={styles.secondCtaArrow}>›</Text>
-          </Pressable>
+          <OtherLook title={t('cross.cta')} hint={t('cross.ctaHint')} onPress={startCross} />
         )}
 
         {/* Second avis : proposé seulement pour l'auto-évaluation */}
         {subject === 'self' && (
-          <Pressable
-            onPress={() => { hapticLight(); startSecondOpinion(); }}
-            style={({ pressed }) => [styles.secondCta, pressed && { opacity: 0.85 }]}
-          >
-            <IconDisc name="observe" size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.secondCtaText}>{t('second.cta')}</Text>
-              <Text style={styles.secondCtaHint}>{t('second.ctaHint')}</Text>
-            </View>
-            <Text style={styles.secondCtaArrow}>›</Text>
-          </Pressable>
+          <OtherLook title={t('second.cta')} hint={t('second.ctaHint')} onPress={startSecondOpinion} />
         )}
 
         {/* Score de confiance (sans bouton "Affiner" — retiré en v3) */}
-        <ConfidenceBar confidence={result.confidence} />
+        <View style={styles.after}><ConfidenceBar confidence={result.confidence} /></View>
       </Animated.View>
     );
   }
@@ -919,6 +835,61 @@ export default function QuizScreen() {
 }
 
 // ─────────────────────────────────────────────
+//  Shared pieces
+// ─────────────────────────────────────────────
+
+/** The quiet way out, under a button. */
+function Later({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.later, pressed && { opacity: 0.6 }]}>
+      <Text style={styles.laterText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Under a result: ask someone else's view. */
+function OtherLook({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => { hapticLight(); onPress(); }}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${hint}`}
+      style={({ pressed }) => pressed && { opacity: 0.7 }}
+    >
+      <Part style={[styles.after, styles.look]}>
+        <FigureDisc drawing={CLOSE.pass} color={typeColor(4)} size={64} />
+        <View style={styles.scrollFlex}>
+          <Text style={styles.lookTitle}>{title}</Text>
+          <Text style={styles.lookHint}>{hint}</Text>
+        </View>
+        <Text style={styles.lookArrow}>→</Text>
+      </Part>
+    </Pressable>
+  );
+}
+
+/** One type seen by two people: one line each, in the colour of the type. */
+function TwoViews({ type, name, views }: { type: number; name: string; views: { label: string; percent: number }[] }) {
+  return (
+    <View style={styles.views}>
+      <TypeDisc type={type} size={56} />
+      <View style={styles.scrollFlex}>
+        <Text style={styles.viewsName}>{name}</Text>
+        {views.map((v) => (
+          <View key={v.label} style={styles.view} accessible accessibilityLabel={`${v.label}, ${v.percent}%`}>
+            <Text style={styles.viewLabel}>{v.label}</Text>
+            <View style={styles.viewTrack}>
+              <View style={[styles.viewFill, { width: `${v.percent}%`, backgroundColor: typeColor(type) }]} />
+            </View>
+            <Text style={styles.viewPercent}>{v.percent}%</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────
 //  Save Profile screen
 // ─────────────────────────────────────────────
 
@@ -945,11 +916,9 @@ function SaveProfileScreen({
   return (
     <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
-        <Pressable onPress={onCancel} style={styles.quizBackBtn}>
+        <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
         </Pressable>
-        <Text style={styles.quizTopBarTitle}>{t('saveProfile.title')}</Text>
-        <View style={styles.quizBackBtn} />
       </View>
 
       <Text style={styles.saveTitle}>{t('saveProfile.title')}</Text>
@@ -957,24 +926,28 @@ function SaveProfileScreen({
 
       {existingProfiles.length > 0 && (
         <>
-          <Text style={styles.saveSectionLabel}>{t('saveProfile.addToExisting')}</Text>
+          <Text style={styles.saveSection} accessibilityRole="header">{t('saveProfile.addToExisting')}</Text>
           {existingProfiles.map(p => (
             <Pressable
               key={p.id}
               onPress={() => { setSelectedExisting(p.id); setName(''); setAgeStr(p.age != null ? String(p.age) : ''); }}
-              style={[
-                styles.saveProfileCard,
-                selectedExisting === p.id && styles.saveProfileCardActive,
-              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedExisting === p.id }}
+              style={({ pressed }) => [styles.person, pressed && { opacity: 0.7 }]}
             >
+              <View style={[styles.personMark, selectedExisting === p.id && styles.personMarkOn]}>
+                {selectedExisting === p.id && <Text style={styles.personCheck}>✓</Text>}
+              </View>
+              <View style={styles.scrollFlex}>
               <Text style={styles.saveProfileName}>{p.name}</Text>
               <Text style={styles.saveProfileMeta}>
                 {p.history.length > 1 ? t('history.nbTests', { n: p.history.length }) : t('history.nbTest', { n: p.history.length })} · {t('history.last', { t: p.history[p.history.length - 1]?.topType })}
               </Text>
+              </View>
             </Pressable>
           ))}
 
-          <Text style={[styles.saveSectionLabel, { marginTop: spacing.lg }]}>{t('saveProfile.createNew')}</Text>
+          <Text style={styles.saveSection} accessibilityRole="header">{t('saveProfile.createNew')}</Text>
         </>
       )}
 
@@ -997,7 +970,10 @@ function SaveProfileScreen({
         />
       )}
 
-      <Pressable
+      <Pill
+        style={styles.pageBtn}
+        label={t('saveProfile.save')}
+        disabled={!canSave}
         onPress={async () => {
           // One save at a time (a double tap must not add the profile twice).
           if (saving) return;
@@ -1009,19 +985,8 @@ function SaveProfileScreen({
             setSaving(false);
           }
         }}
-        disabled={!canSave}
-        style={({ pressed }) => [
-          styles.saveBtn,
-          !canSave && { opacity: 0.4 },
-          pressed && canSave && { opacity: 0.85 },
-        ]}
-      >
-        <Text style={styles.saveBtnText}>{t('saveProfile.save')}</Text>
-      </Pressable>
-
-      <Pressable onPress={onCancel} style={styles.skipBtn}>
-        <Text style={styles.skipBtnText}>{t('common.cancel')}</Text>
-      </Pressable>
+      />
+      <Later label={t('common.cancel')} onPress={onCancel} />
     </TabScrollView>
   );
 }
@@ -1036,7 +1001,7 @@ function HistoryScreen({ profiles, onBack, onDelete }: { profiles: ChildProfile[
   return (
     <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
-        <Pressable onPress={onBack} style={styles.quizBackBtn}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
         </Pressable>
         <Text style={styles.quizTopBarTitle}>{t('history.title')}</Text>
@@ -1046,50 +1011,47 @@ function HistoryScreen({ profiles, onBack, onDelete }: { profiles: ChildProfile[
       {profiles.length === 0 ? (
         <Text style={styles.historyEmpty}>{t('history.empty')}</Text>
       ) : (
-        profiles.map(p => (
-          <View key={p.id} style={styles.historyCard}>
-            <View style={styles.historyCardHeader}>
-              <Text style={styles.historyCardName}>{p.name}</Text>
-              <View style={styles.historyCardHeaderRight}>
-                {p.age !== undefined && (
-                  <Text style={styles.historyCardAge}>{t('subject.yearsOld', { n: p.age })}</Text>
+        profiles.map((p, i) => (
+          <Part key={p.id} style={[styles.historyPerson, i === 0 && styles.historyFirst]}>
+            <View style={styles.historyHead}>
+              <Text style={styles.historyName} accessibilityRole="header">{p.name}</Text>
+              {p.age !== undefined && <Text style={styles.historyMeta}>{t('subject.yearsOld', { n: p.age })}</Text>}
+              <Pressable
+                onPress={() => Alert.alert(
+                  t('history.deleteTitle'),
+                  t('history.deleteBody', { name: p.name, deName: deName(p.name) }),
+                  [
+                    { text: t('common.cancel'), style: 'cancel' },
+                    { text: t('history.deleteAction'), style: 'destructive', onPress: () => onDelete(p.id) },
+                  ],
                 )}
-                <Pressable
-                  hitSlop={10}
-                  onPress={() => Alert.alert(
-                    t('history.deleteTitle'),
-                    t('history.deleteBody', { name: p.name, deName: deName(p.name) }),
-                    [
-                      { text: t('common.cancel'), style: 'cancel' },
-                      { text: t('history.deleteAction'), style: 'destructive', onPress: () => onDelete(p.id) },
-                    ],
-                  )}
-                  style={({ pressed }) => [styles.historyDeleteBtn, pressed && { opacity: 0.6 }]}
-                >
-                  <Text style={styles.historyDeleteIcon}>🗑</Text>
-                </Pressable>
-              </View>
+                accessibilityRole="button"
+                accessibilityLabel={`${t('history.deleteAction')} ${p.name}`}
+                style={({ pressed }) => [styles.historyDelete, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={styles.laterText}>{t('history.deleteAction')}</Text>
+              </Pressable>
             </View>
 
+            {/* Their tests, from the first to the last, on one thread */}
             {p.history.map((entry, idx) => {
               const v3 = TYPES_V3[entry.topType as EnneaType];
               const typeName = v3 ? getTypeText(v3, 'name', locale) : (TYPES[entry.topType - 1]?.name ?? '');
               return (
                 <View key={idx} style={styles.historyEntry}>
-                  <View style={[styles.historyDot, { backgroundColor: TYPE_COLORS[entry.topType] }]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyEntryDate}>
-                      {new Date(entry.date).toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' })}
-                    </Text>
-                    <Text style={styles.historyEntryType}>
+                  {idx < p.history.length - 1 && <View style={styles.historyThread} />}
+                  <TypeDisc type={entry.topType} size={48} />
+                  <View style={styles.scrollFlex}>
+                    <Text style={styles.historyType}>
                       {t('result.type')} {entry.topType}{entry.wingType ? `w${entry.wingType}` : ''} · {typeName}
                     </Text>
-                    <Text style={styles.historyEntryPercent}>
+                    <Text style={styles.historyMeta}>
+                      {new Date(entry.date).toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' })}
+                    </Text>
+                    <Text style={styles.historyMeta}>
                       {t('history.vsSecond', { p: entry.topPercent, q: entry.secondPercent, t: entry.secondType })}
                     </Text>
-                    {entry.note && (
-                      <Text style={styles.historyEntryNote}>« {entry.note} »</Text>
-                    )}
+                    {entry.note && <Text style={styles.historyNote}>{locale === 'en' ? `"${entry.note}"` : `« ${entry.note} »`}</Text>}
                   </View>
                 </View>
               );
@@ -1102,7 +1064,7 @@ function HistoryScreen({ profiles, onBack, onDelete }: { profiles: ChildProfile[
                   : t(p.kind === 'adult' ? 'history.evolutionAdult' : 'history.evolution', { from: p.history[0].topType, to: p.history[p.history.length - 1].topType })}
               </Text>
             )}
-          </View>
+          </Part>
         ))
       )}
     </TabScrollView>
@@ -1146,52 +1108,36 @@ function CrossResultScreen({ first, other, combined, onSave, onDone }: {
           : t('cross.divergeBody', { a: first.topType, b: other.topType })}
       </Text>
 
-      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+      <View style={styles.pageBlock}>
         {shown.map((ty) => (
-          <View key={ty} style={styles.cmpRow}>
-            <Text style={styles.cmpType}>{t('result.type')} {ty} · {nameOf(ty)}</Text>
-            <View style={styles.cmpBarLine}>
-              <Text style={styles.cmpBarLabel}>{t('cross.firstLabel')}</Text>
-              <View style={styles.cmpTrack}>
-                <View style={[styles.cmpFill, { width: `${pct(first, ty)}%` as any, backgroundColor: colors.accent }]} />
-              </View>
-              <Text style={styles.cmpPct}>{pct(first, ty)}%</Text>
-            </View>
-            <View style={styles.cmpBarLine}>
-              <Text style={styles.cmpBarLabel}>{t('cross.secondLabel')}</Text>
-              <View style={styles.cmpTrack}>
-                <View style={[styles.cmpFill, { width: `${pct(other, ty)}%` as any, backgroundColor: TYPE_COLORS[ty] }]} />
-              </View>
-              <Text style={styles.cmpPct}>{pct(other, ty)}%</Text>
-            </View>
-          </View>
+          <TwoViews
+            key={ty}
+            type={ty}
+            name={`${t('result.type')} ${ty} · ${nameOf(ty)}`}
+            views={[
+              { label: t('cross.firstLabel'), percent: pct(first, ty) },
+              { label: t('cross.secondLabel'), percent: pct(other, ty) },
+            ]}
+          />
         ))}
-      </View>
 
-      <View style={styles.crossCombined}>
-        <Text style={styles.crossCombinedLabel}>{t('cross.combinedLabel')}</Text>
-        {hesitant ? (
-          <>
-            <Text style={styles.crossCombinedKicker}>{t('twoTracks.kicker')}</Text>
-            {[combined.topType, combined.secondType].map((ty) => (
-              <Text key={ty} style={styles.crossCombinedValue}>
-                {`${t('result.type')} ${ty} · ${nameOf(ty)}`}
+        <Part title={t('cross.combinedLabel')}>
+          {hesitant && <Text style={styles.combinedKicker}>{t('twoTracks.kicker')}</Text>}
+          {(hesitant ? [combined.topType, combined.secondType] : [combined.topType]).map((ty) => (
+            <View key={ty} style={styles.combined}>
+              <TypeDisc type={ty} size={56} />
+              <Text style={styles.combinedName}>
+                {hesitant
+                  ? `${t('result.type')} ${ty} · ${nameOf(ty)}`
+                  : t('cross.combinedValue', { t: ty, w: combined.wingType, name: nameOf(ty) })}
               </Text>
-            ))}
-          </>
-        ) : (
-          <Text style={styles.crossCombinedValue}>
-            {t('cross.combinedValue', { t: combined.topType, w: combined.wingType, name: nameOf(combined.topType) })}
-          </Text>
-        )}
+            </View>
+          ))}
+        </Part>
       </View>
 
-      <Pressable onPress={onSave} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}>
-        <Text style={styles.saveBtnText}>{t('cross.save')}</Text>
-      </Pressable>
-      <Pressable onPress={onDone} style={styles.skipBtn}>
-        <Text style={styles.skipBtnText}>{t('cross.done')}</Text>
-      </Pressable>
+      <Pill style={styles.pageBtn} label={t('cross.save')} onPress={onSave} />
+      <Later label={t('cross.done')} onPress={onDone} />
     </TabScrollView>
   );
 }
@@ -1202,7 +1148,7 @@ function SecondResultScreen({ sr, onDone }: { sr: SecondOpinionResult; onDone: (
   return (
     <TabScrollView style={styles.saveContainer} contentContainerStyle={styles.saveContent}>
       <View style={styles.quizTopBar}>
-        <Pressable onPress={onDone} style={styles.quizBackBtn}>
+        <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.quizBackBtn}>
           <Text style={styles.quizBackBtnText}>‹</Text>
         </Pressable>
         <Text style={styles.quizTopBarTitle}>{t('second.resultTitle')}</Text>
@@ -1220,35 +1166,25 @@ function SecondResultScreen({ sr, onDone }: { sr: SecondOpinionResult; onDone: (
             : t('second.divergeBody', { self: sr.selfTop, obs: sr.observerTop })}
       </Text>
 
-      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+      <View style={styles.pageBlock}>
         {sr.candidates.map((c) => {
           const v3 = TYPES_V3[c.type as EnneaType];
           const name = v3 ? getTypeText(v3, 'name', locale) : (TYPES[c.type - 1]?.name ?? '');
           return (
-            <View key={c.type} style={styles.cmpRow}>
-              <Text style={styles.cmpType}>{t('result.type')} {c.type} · {name}</Text>
-              <View style={styles.cmpBarLine}>
-                <Text style={styles.cmpBarLabel}>{t('second.youLabel')}</Text>
-                <View style={styles.cmpTrack}>
-                  <View style={[styles.cmpFill, { width: `${c.selfPercent}%` as any, backgroundColor: colors.accent }]} />
-                </View>
-                <Text style={styles.cmpPct}>{c.selfPercent}%</Text>
-              </View>
-              <View style={styles.cmpBarLine}>
-                <Text style={styles.cmpBarLabel}>{t('second.themLabel')}</Text>
-                <View style={styles.cmpTrack}>
-                  <View style={[styles.cmpFill, { width: `${c.obsPercent}%` as any, backgroundColor: TYPE_COLORS[c.type] }]} />
-                </View>
-                <Text style={styles.cmpPct}>{c.obsPercent}%</Text>
-              </View>
-            </View>
+            <TwoViews
+              key={c.type}
+              type={c.type}
+              name={`${t('result.type')} ${c.type} · ${name}`}
+              views={[
+                { label: t('second.youLabel'), percent: c.selfPercent },
+                { label: t('second.themLabel'), percent: c.obsPercent },
+              ]}
+            />
           );
         })}
       </View>
 
-      <Pressable onPress={onDone} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}>
-        <Text style={styles.saveBtnText}>{t('second.done')}</Text>
-      </Pressable>
+      <Pill style={styles.pageBtn} label={t('second.done')} onPress={onDone} />
     </TabScrollView>
   );
 }
@@ -1258,31 +1194,14 @@ function SecondResultScreen({ sr, onDone }: { sr: SecondOpinionResult; onDone: (
 // ─────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  selectContainer: {
-    flex: 1, backgroundColor: colors.bg,
-    justifyContent: 'center', alignItems: 'center', padding: spacing.lg,
-  },
-  selectInner: { width: '100%', maxWidth: 400, alignItems: 'center' },
-  selectTitle: {
-    fontFamily: fonts.serif, fontSize: 24, color: colors.text,
-    textAlign: 'center', marginBottom: spacing.sm,
-  },
+  selectContainer: { flex: 1, backgroundColor: colors.bg },
+  introContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  intro: { width: '100%', maxWidth: 400, alignItems: 'center' },
+  selectTitle: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 35, color: colors.text, textAlign: 'center', marginBottom: spacing.sm },
   selectSub: {
     fontFamily: fonts.sans, fontSize: 15, color: colors.textSoft,
     textAlign: 'center', marginBottom: spacing.xl, lineHeight: 22,
   },
-  modeCard: {
-    flexDirection: 'row', alignItems: 'center', width: '100%',
-    padding: spacing.lg, backgroundColor: colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.subtle12,
-    marginBottom: 12,
-  },
-  modeCardPressed: { borderColor: colors.accent, backgroundColor: colors.bgLight },
-  modeIcon: { marginRight: spacing.md },
-  introIcon: { marginBottom: spacing.lg },
-  modeText: { flex: 1 },
-  modeTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, marginBottom: 2 },
-  modeDesc: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft },
 
 
   // First screen
@@ -1301,21 +1220,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.textSoft,
     textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: spacing.sm,
   },
-  tiles: { flexDirection: 'row', gap: 12, width: '100%' },
-  tile: {
-    flex: 1, padding: spacing.md, borderRadius: radius.lg, overflow: 'hidden',
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.subtle12,
-  },
-  tilePressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
-  tileTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 27, color: colors.text, marginTop: spacing.lg },
-  tileDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, marginTop: 4 },
-  startRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', marginTop: 12,
-    paddingVertical: 14, paddingHorizontal: spacing.md, borderRadius: radius.lg,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.subtle12,
-  },
-  startRowDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
-  startRowArrow: { fontFamily: fonts.sans, fontSize: 24, color: colors.textMuted },
+  trio: { flexDirection: 'row', width: '100%', marginTop: spacing.sm },
+  trioThread: { position: 'absolute', top: 48, left: '17%', right: '17%', height: 1, backgroundColor: colors.subtle25 },
+  who: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
+  whoPressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  whoClosed: { borderWidth: 1, borderColor: colors.subtle25 },
+  pair: { gap: spacing.md },
+  pairThread: { top: 60, left: '25%', right: '25%' },
+  introDisc: { marginBottom: spacing.lg },
+  whoTitle: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text, textAlign: 'center', marginTop: 12 },
+  whoDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, textAlign: 'center', marginTop: 2 },
   historyLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.sm },
   historyBtnText: { fontFamily: fonts.sans, fontSize: 13, color: colors.accentText, fontWeight: '600' },
 
@@ -1339,53 +1253,17 @@ const styles = StyleSheet.create({
   quizTopBarTitle: { fontFamily: fonts.serif, fontSize: 16, color: colors.text },
 
   // Progress
-  progressTrack: { height: 3, backgroundColor: colors.subtle06 },
-  progressFill: { height: 3, borderRadius: 2 },
-  progressCaption: {
-    fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted,
-    textAlign: 'center', marginTop: 4, letterSpacing: 0.3,
+  progressTrack: { height: 1, backgroundColor: colors.subtle25 },
+  progressFill: { height: 3, marginTop: -1, borderRadius: 1.5, backgroundColor: colors.accent },
+  levelUpTitle: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.accentText, textAlign: 'center' },
+  levelUpBody: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft, marginTop: 2, textAlign: 'center' },
+  nudgeCta: { marginTop: spacing.md },
+  childNotice: { marginHorizontal: spacing.sm, marginTop: spacing.sm, paddingLeft: 12, borderLeftWidth: 3, borderLeftColor: colors.accent },
+  childNoticeText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft },
+  rulesCard: {
+    marginHorizontal: spacing.sm, marginTop: spacing.sm, paddingHorizontal: 0,
+    backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0,
   },
-  modeCardLocked: { backgroundColor: 'transparent' },
-  lockedFade: { opacity: 0.45 },
-  levelUpCard: {
-    marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: spacing.xs, padding: spacing.md,
-    borderRadius: radius.md, backgroundColor: colors.accentSoft,
-    borderWidth: 1, borderColor: colors.accentMedium,
-  },
-  levelUpTitle: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.accentText },
-  levelUpBody: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 4 },
-  nudgeCard: {
-    marginHorizontal: spacing.md, marginTop: spacing.md, padding: spacing.md,
-    borderRadius: radius.md, backgroundColor: colors.accentSoft,
-    borderWidth: 1, borderColor: colors.accentMedium,
-  },
-  nudgeText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text },
-  nudgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  nudgeCta: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg,
-    backgroundColor: colors.accentStrong, borderRadius: radius.full,
-  },
-  nudgeCtaText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.white },
-  nudgeLater: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-  nudgeLaterText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
-  crossCombined: {
-    marginHorizontal: spacing.lg, marginTop: spacing.lg, padding: spacing.md,
-    borderRadius: radius.md, backgroundColor: colors.accentSoft,
-    borderWidth: 1, borderColor: colors.accentMedium, alignItems: 'center',
-  },
-  crossCombinedLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', letterSpacing: 1,
-    textTransform: 'uppercase', color: colors.accentText,
-  },
-  crossCombinedValue: { fontFamily: fonts.serif, fontSize: 20, color: colors.text, marginTop: 4, textAlign: 'center' },
-  crossCombinedKicker: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 4, textAlign: 'center' },
-  childNotice: {
-    marginHorizontal: spacing.md, marginTop: spacing.sm,
-    padding: spacing.md, borderRadius: radius.md,
-    backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accentMedium,
-  },
-  childNoticeText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
-  rulesCard: { marginHorizontal: spacing.md, marginTop: spacing.sm },
   navHint: {
     fontFamily: fonts.sans, fontSize: 12, color: colors.accentText, fontWeight: '600',
     textAlign: 'center', paddingHorizontal: spacing.md, marginBottom: spacing.xs,
@@ -1393,36 +1271,19 @@ const styles = StyleSheet.create({
   scrollFlex: { flex: 1 },
   scrollContent: { paddingBottom: spacing.xxl },
 
-  skipBtn: { padding: spacing.md, alignItems: 'center', marginTop: spacing.sm },
-  skipBtnText: {
-    fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted,
-    textDecorationLine: 'underline',
-  },
 
   // Nav row (Précédent / Suivant)
   navRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.md, gap: spacing.sm,
   },
   navBtn: {
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    minWidth: 100, alignItems: 'center', justifyContent: 'center',
+    minHeight: 46, minWidth: 100, paddingHorizontal: spacing.lg, borderRadius: 23,
+    alignItems: 'center', justifyContent: 'center',
   },
-  navBtnPrimary: {
-    backgroundColor: colors.accent,
-  },
-  navBtnPrimaryText: {
-    fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.white,
-  },
-  navBtnGhost: {
-    backgroundColor: 'transparent',
-    borderWidth: 1, borderColor: colors.border,
-  },
+  navBtnPrimary: { backgroundColor: colors.accentStrong },
+  navBtnPrimaryText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.white },
+  navBtnGhost: { paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.subtle25 },
   navBtnGhostText: {
     fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft,
   },
@@ -1430,99 +1291,63 @@ const styles = StyleSheet.create({
   // Save Profile
   saveContainer: { flex: 1, backgroundColor: colors.bg },
   saveContent: { paddingBottom: spacing.xxl + spacing.xl },
-  saveTitle: {
-    fontFamily: fonts.serif, fontSize: 22, color: colors.text,
-    paddingHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm,
-  },
-  saveSub: {
-    fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted,
-    paddingHorizontal: spacing.lg, marginBottom: spacing.lg, lineHeight: 19,
-  },
-  saveSectionLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
-    color: colors.accentText, letterSpacing: 0.8, textTransform: 'uppercase',
-    paddingHorizontal: spacing.lg, marginBottom: spacing.sm,
-  },
-  saveProfileCard: {
-    marginHorizontal: spacing.lg, marginBottom: spacing.sm,
-    padding: spacing.md, backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
-  },
-  saveProfileCardActive: { borderColor: colors.accent, backgroundColor: colors.accentFill },
-  saveProfileName: { fontFamily: fonts.serif, fontSize: 16, color: colors.text },
-  saveProfileMeta: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  saveTitle: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 35, color: colors.text, paddingHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm },
+  saveSub: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  saveProfileName: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text },
+  saveProfileMeta: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
 
   saveInput: {
-    marginHorizontal: spacing.lg, marginBottom: spacing.md,
-    padding: spacing.md, backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    fontFamily: fonts.sans, fontSize: 14, color: colors.text,
+    marginHorizontal: spacing.lg, marginBottom: spacing.md, minHeight: 50,
+    borderBottomWidth: 1, borderBottomColor: colors.textMuted,
+    fontFamily: fonts.sans, fontSize: 17, color: colors.text,
   },
   saveInputWithHint: { marginBottom: spacing.xs },
-  saveHint: {
-    fontFamily: fonts.sans, fontSize: 12, lineHeight: 17, color: colors.textMuted,
-    paddingHorizontal: spacing.lg, marginBottom: spacing.md,
-  },
+  saveHint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
 
-  saveBtn: {
-    marginHorizontal: spacing.lg, marginTop: spacing.md,
-    backgroundColor: colors.accent, padding: spacing.md,
-    borderRadius: radius.md, alignItems: 'center',
-  },
-  saveBtnText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.white },
 
   // History
-  historyEmpty: {
-    textAlign: 'center', padding: spacing.xl,
-    fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted,
-  },
-  historyCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border, padding: spacing.md,
-  },
-  historyCardHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: spacing.md, paddingBottom: spacing.sm,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
-  },
-  historyCardName: { fontFamily: fonts.serif, fontSize: 20, color: colors.text },
-  historyCardHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  historyCardAge: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
-  historyDeleteBtn: { padding: 4 },
-  historyDeleteIcon: { fontSize: 16 },
-  historyEntry: {
-    flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm,
-    borderBottomWidth: 0.5, borderBottomColor: colors.border,
-  },
-  historyDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
-  historyEntryDate: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, fontWeight: '600' },
-  historyEntryType: { fontFamily: fonts.serif, fontSize: 14, color: colors.text, marginTop: 2 },
-  historyEntryPercent: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  historyEntryNote: { fontFamily: fonts.serifItalic, fontSize: 12, color: colors.textSoft, marginTop: 4 },
-  historyEvolution: {
-    fontFamily: fonts.sans, fontSize: 13, color: colors.accentText,
-    fontWeight: '600', marginTop: spacing.sm, textAlign: 'center',
-  },
+  historyEmpty: { textAlign: 'center', padding: spacing.xl, fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft },
+  historyEntry: { flexDirection: 'row', gap: spacing.md, paddingBottom: spacing.md },
+  historyEvolution: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft },
 
-  // Second avis
-  secondCta: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    marginHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.accent, borderLeftWidth: 4,
-    borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg,
-  },
-  secondCtaText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.accentText },
-  secondCtaHint: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textMuted, marginTop: 3 },
-  secondCtaArrow: { fontFamily: fonts.sans, fontSize: 26, color: colors.accentText, lineHeight: 28 },
-  cmpRow: {
-    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1,
-    borderColor: colors.border, padding: spacing.md, gap: 6,
-  },
-  cmpType: { fontFamily: fonts.serif, fontSize: 15, color: colors.text, marginBottom: 2 },
-  cmpBarLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  cmpBarLabel: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, width: 64 },
-  cmpTrack: { flex: 1, height: 8, backgroundColor: colors.subtle06, borderRadius: 4, overflow: 'hidden' },
-  cmpFill: { height: 8, borderRadius: 4 },
-  cmpPct: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted, width: 36, textAlign: 'right' },
+  historyPerson: { marginHorizontal: spacing.lg },
+  historyFirst: { marginTop: 0, borderTopWidth: 0 },
+  historyHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: -12, marginBottom: spacing.sm },
+  historyName: { flexShrink: 1, fontFamily: fonts.serif, fontSize: 22, lineHeight: 30, color: colors.text },
+  historyDelete: { marginLeft: 'auto', minHeight: 44, justifyContent: 'center' },
+  historyThread: { position: 'absolute', left: 24, top: 48, bottom: 0, width: 1, backgroundColor: colors.subtle25 },
+  historyType: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 24, color: colors.text },
+  historyMeta: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
+  historyNote: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22, color: colors.textSoft, marginTop: 4 },
+
+  // Shared by the screens around the test
+  later: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.xs },
+  laterText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft, textDecorationLine: 'underline' },
+  pageBtn: { alignSelf: 'auto', marginHorizontal: spacing.lg, marginTop: spacing.lg },
+  pageBlock: { paddingHorizontal: spacing.lg },
+  saveSection: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.text, paddingHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.xs },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: spacing.lg, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.subtle12 },
+  personMark: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
+  personMarkOn: { backgroundColor: colors.accentStrong, borderColor: colors.accentStrong },
+  personCheck: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.white },
+
+  // Under the result
+  levelUp: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  after: { marginHorizontal: spacing.sm },
+  look: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  lookTitle: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text },
+  lookHint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginTop: 2 },
+  lookArrow: { fontFamily: fonts.sans, fontSize: 20, color: colors.accentText },
+
+  // Two views of the same person
+  views: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
+  viewsName: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.text, marginBottom: 2 },
+  view: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  viewLabel: { width: 88, fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  viewTrack: { flex: 1, height: 1, backgroundColor: colors.subtle25 },
+  viewFill: { height: 3, marginTop: -1, borderRadius: 1.5 },
+  viewPercent: { width: 44, textAlign: 'right', fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  combinedKicker: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.textSoft },
+  combined: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
+  combinedName: { flex: 1, fontFamily: fonts.serif, fontSize: 19, lineHeight: 26, color: colors.text },
 });

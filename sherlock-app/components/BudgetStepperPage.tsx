@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { colors, fonts, spacing, radius } from '../constants/theme';
+import { colors, fonts, spacing } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
 import { findStmt } from '../constants/quiz_v3';
 import { useT, getStmtText } from '../i18n';
@@ -57,7 +57,7 @@ export default function BudgetStepperPage({
       </View>
 
       {/* Explicit remaining-points feedback (why "Next" stays disabled). */}
-      <Text style={[styles.budgetStatus, { color: remaining === 0 ? colors.success : colors.accent }]}>
+      <Text style={[styles.budgetStatus, { color: remaining === 0 ? colors.success : colors.accentText }]}>
         {remaining > 0 ? t('quiz.budgetRemaining', { n: remaining }) : t('quiz.budgetReady')}
       </Text>
 
@@ -65,6 +65,7 @@ export default function BudgetStepperPage({
         const stmt = findStmt(sid, ageBand);
         if (!stmt) return null;
         const v = responses[sid] ?? 0;
+        const label = getStmtText(stmt as any, locale);
         // Decide button disabled state based on whether click moves away from 0 (costs budget)
         const tryIncrement = (delta: number) => {
           const newV = v + delta;
@@ -78,11 +79,15 @@ export default function BudgetStepperPage({
         const canPlus = v < MAX && !(Math.abs(v + 1) > Math.abs(v) && used >= budget);
         return (
           <View key={sid} style={styles.row}>
-            <Text style={styles.label}>{getStmtText(stmt as any, locale)}</Text>
+            <Text style={styles.label}>{label}</Text>
             <View style={styles.stepper}>
               <Pressable
                 onPress={() => tryIncrement(-1)}
                 disabled={!canMinus}
+                accessibilityRole="button"
+                accessibilityLabel={`−1. ${label}. ${v}`}
+                accessibilityState={{ disabled: !canMinus }}
+                hitSlop={{ top: 6, bottom: 6, left: 8, right: 2 }}
                 style={({ pressed }) => [
                   styles.stepBtn,
                   !canMinus && styles.stepBtnDisabled,
@@ -101,6 +106,10 @@ export default function BudgetStepperPage({
               <Pressable
                 onPress={() => tryIncrement(1)}
                 disabled={!canPlus}
+                accessibilityRole="button"
+                accessibilityLabel={`+1. ${label}. ${v}`}
+                accessibilityState={{ disabled: !canPlus }}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 8 }}
                 style={({ pressed }) => [
                   styles.stepBtn,
                   !canPlus && styles.stepBtnDisabled,
@@ -118,57 +127,24 @@ export default function BudgetStepperPage({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  container: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
 
-  subtitle: {
-    fontFamily: fonts.serif, fontSize: 18, color: colors.text,
-    marginBottom: spacing.xs, lineHeight: 24,
-  },
-  hint: {
-    fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted,
-    fontStyle: 'italic', marginBottom: spacing.md,
-  },
+  subtitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.text, marginBottom: spacing.xs },
+  hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginBottom: spacing.md },
 
-  meter: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
-  },
-  meterLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
-    color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase',
-  },
+  meter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 },
+  meterLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft },
   meterValue: {
     fontFamily: fonts.serif, fontSize: 22, fontWeight: '700',
   },
-  budgetStatus: {
-    fontFamily: fonts.sans, fontSize: 13, fontWeight: '600',
-    textAlign: 'center', marginTop: -spacing.sm, marginBottom: spacing.md,
-  },
+  budgetStatus: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, fontWeight: '600', marginBottom: spacing.md },
 
   row: {
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    borderTopWidth: 1, borderTopColor: colors.subtle12, paddingVertical: spacing.md,
   },
-  label: {
-    flex: 1,
-    fontFamily: fonts.serif, fontSize: 14,
-    color: colors.text, lineHeight: 18,
-  },
-  stepper: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: colors.bgLight,
-    borderRadius: 24, padding: 3,
-  },
+  label: { flex: 1, fontFamily: fonts.serif, fontSize: 16, lineHeight: 23, color: colors.text },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 24, padding: 3, borderWidth: 1, borderColor: colors.subtle12 },
   stepBtn: {
     width: 34, height: 34, borderRadius: 17,
     alignItems: 'center', justifyContent: 'center',

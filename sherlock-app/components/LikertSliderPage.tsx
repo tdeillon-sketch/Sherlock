@@ -6,7 +6,7 @@
 
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, PanResponder } from 'react-native';
-import { colors, fonts, spacing, radius } from '../constants/theme';
+import { colors, fonts, spacing } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
 import { findStmt } from '../constants/quiz_v3';
 import { useT, getStmtText } from '../i18n';
@@ -204,39 +204,19 @@ export default function LikertSliderPage({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  container: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
 
-  subtitle: {
-    fontFamily: fonts.serif, fontSize: 18, color: colors.text,
-    marginBottom: spacing.xs, lineHeight: 24,
-  },
-  hint: {
-    fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted,
-    fontStyle: 'italic', marginBottom: spacing.md,
-  },
+  subtitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.text, marginBottom: spacing.xs },
+  hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginBottom: spacing.md },
 
   scaleLegend: {
     flexDirection: 'row', justifyContent: 'space-between',
     marginBottom: spacing.sm, paddingHorizontal: spacing.xs,
   },
-  scaleLegendText: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '600',
-    color: colors.textMuted, letterSpacing: 0.3,
-  },
+  scaleLegendText: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.textSoft },
 
-  row: {
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  label: {
-    fontFamily: fonts.serif, fontSize: 14,
-    color: colors.text, lineHeight: 18,
-    marginBottom: spacing.sm,
-  },
+  row: { borderTopWidth: 1, borderTopColor: colors.subtle12, paddingTop: spacing.md, paddingBottom: 12 },
+  label: { fontFamily: fonts.serif, fontSize: 16, lineHeight: 23, color: colors.text, marginBottom: spacing.sm },
   sliderWrap: {
     flexDirection: 'row',
     alignItems: 'center',

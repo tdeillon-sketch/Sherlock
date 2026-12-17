@@ -104,8 +104,6 @@ export interface AdaptiveResult {
   allScores: { type: EnneaType; score: number; percent: number }[];
   /** true when the result combines two parents' views ("regard croisé") */
   combined?: boolean;
-  /** Sentences shown during the test (the optional steps avoid them) */
-  shownIds?: string[];
 }
 
 /** "Regard croisé": average the two parents' profiles (each normalised to
@@ -156,7 +154,6 @@ export function combineResults(a: AdaptiveResult, b: AdaptiveResult): AdaptiveRe
     insightKind,
     allScores,
     combined: true,
-    shownIds: [...(a.shownIds ?? []), ...(b.shownIds ?? [])],
   };
 }
 
@@ -624,7 +621,6 @@ function computeResult(scores: Record<EnneaType, number>, pages: Page[], ageBand
     confidence: c.pct,
     insightKind,
     allScores,
-    shownIds: pages.flatMap(p => p.stmtIds),
   };
 }
 

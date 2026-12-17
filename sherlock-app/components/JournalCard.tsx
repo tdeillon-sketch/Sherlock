@@ -18,8 +18,7 @@ import {
 //  Answers are kept per account on the phone and backed up online
 //  (constants/ritualJournal.ts); the full list lives in /journal.
 //  When today's question already came up before, the previous answer is
-//  shown so the reader can see how they have moved. Shown in Testez-vous;
-//  Home shows the question alone (JournalTeaser).
+//  shown so the reader can see how they have moved. Shown in Testez-vous.
 // ═══════════════════════════════════════════════════════════════
 
 // Set once the data note above the answer field has been closed (whole phone).
@@ -74,29 +73,6 @@ function useJournalDay() {
     return { q, text: q ? q[locale] : text };
   };
   return { now, setNow, today, entries, setEntries, question, todayEntry, asked, shown: asked(todayEntry?.question ?? question[locale]) };
-}
-
-/** On Home: the question alone. It is answered in Testez-vous, the only
- *  place to write, so two drafts can never compete. */
-export function JournalTeaser() {
-  const { t, locale } = useT();
-  const { now, shown, todayEntry } = useJournalDay();
-  return (
-    <Pressable
-      onPress={() => router.navigate((todayEntry ? '/journal' : '/celebrities?journal=1') as never)}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.card, styles.teaser, pressed && { opacity: 0.8 }]}
-    >
-      <View style={styles.header}>
-        <Text style={styles.eyebrow}>{t('journal.cardEyebrow')} · {formatRitualDate(now, locale)}</Text>
-        <View style={[styles.dot, todayEntry && styles.dotDone]} />
-      </View>
-      <Text style={[styles.question, styles.teaserQuestion]}>« {shown.text} »</Text>
-      {todayEntry
-        ? <Text style={[styles.doneText, styles.teaserFoot]}>{t('journal.cardDone')}</Text>
-        : <Text style={[styles.journalLinkText, styles.teaserFoot]}>{t('journal.cardAnswer')}  →</Text>}
-    </Pressable>
-  );
 }
 
 // The answer being written. Kept while the app runs: the card goes away when
@@ -245,11 +221,11 @@ export default function JournalCard() {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>{t('journal.cardEyebrow')} · {dateLabel}</Text>
-        <View style={[styles.dot, todayEntry && styles.dotDone]} />
+        <Text style={styles.heading} accessibilityRole="header">{t('journal.cardEyebrow')}</Text>
+        <Text style={styles.date}>{dateLabel}</Text>
       </View>
       {shown.q && <Text style={styles.area}>{t(`journalExtras.area.${shown.q.area}`)}</Text>}
-      <Text style={styles.question}>« {shown.text} »</Text>
+      <Text style={styles.question}>{locale === 'fr' ? `« ${shown.text} »` : `“${shown.text}”`}</Text>
 
       {previous && !todayEntry && !draft && (
         <View style={styles.previous}>
@@ -345,30 +321,16 @@ export default function JournalCard() {
 }
 
 const styles = StyleSheet.create({
+  // No frame: the question stands on the page, under a thin line.
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md,
+    marginTop: spacing.lg, paddingTop: spacing.lg, paddingHorizontal: spacing.sm,
+    borderTopWidth: 1, borderTopColor: colors.subtle12,
   },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  eyebrow: {
-    fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.8,
-    color: colors.textMuted, fontWeight: '700', textTransform: 'uppercase',
-  },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-  dotDone: { backgroundColor: colors.success },
-  area: {
-    fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.accentText,
-    marginBottom: spacing.xs,
-  },
-  question: {
-    fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 23,
-    color: colors.text,
-  },
+  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.sm, marginBottom: spacing.sm },
+  heading: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.text },
+  date: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
+  area: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: colors.accentText, marginBottom: spacing.xs },
+  question: { fontFamily: fonts.serifItalic, fontSize: 19, lineHeight: 29, color: colors.text },
   previous: {
     marginTop: spacing.md, paddingLeft: spacing.sm,
     borderLeftWidth: 2, borderLeftColor: colors.accent,
@@ -381,22 +343,15 @@ const styles = StyleSheet.create({
   },
   ctaRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   ctaPrimary: {
-    flex: 1,
-    minHeight: 44, justifyContent: 'center',
-    backgroundColor: colors.bg,
-    borderRadius: radius.sm,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderWidth: 1, borderColor: colors.border,
+    flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md,
+    borderRadius: 24, backgroundColor: colors.accentStrong,
   },
-  ctaPrimaryText: { fontFamily: fonts.sans, fontSize: 13, color: colors.text, fontWeight: '600' },
+  ctaPrimaryText: { fontFamily: fonts.sans, fontSize: 15, color: colors.white, fontWeight: '700' },
   ctaSecondary: {
-    minHeight: 44, justifyContent: 'center',
-    paddingVertical: 10, paddingHorizontal: spacing.md,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm,
-    alignItems: 'center',
+    minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md,
+    borderWidth: 1, borderColor: colors.subtle25, borderRadius: 24,
   },
-  ctaSecondaryText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
+  ctaSecondaryText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft },
   doneRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: spacing.sm, marginTop: spacing.sm,
@@ -427,10 +382,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm,
     padding: spacing.sm, minHeight: 80, textAlignVertical: 'top',
   },
-  anonHint: { fontFamily: fonts.sans, fontSize: 12, lineHeight: 17, color: colors.textMuted, marginTop: spacing.sm },
-  teaser: { borderRadius: radius.lg, borderColor: colors.subtle12 },
-  teaserQuestion: { fontSize: 17, lineHeight: 26 },
-  teaserFoot: { flex: 0, marginTop: spacing.md },
-  journalLink: { marginTop: spacing.xs, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  journalLinkText: { fontFamily: fonts.sans, fontSize: 13, color: colors.accentText, fontWeight: '600' },
+  anonHint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft, marginTop: spacing.sm },
+  journalLink: { marginTop: spacing.xs, minHeight: 44, justifyContent: 'center', alignItems: 'flex-start' },
+  journalLinkText: { fontFamily: fonts.sans, fontSize: 14, color: colors.accentText, fontWeight: '600' },
 });

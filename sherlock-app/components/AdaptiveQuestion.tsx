@@ -43,7 +43,7 @@ export default function AdaptiveQuestion({
     const hint = t(`quiz.likertHint${who}`);
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>PAGE {n} · {t('quiz.likertPhase')}</Text>
+        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n })} · {t('quiz.likertPhase')}</Text>
         <LikertSliderPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -59,7 +59,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'budget') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>PAGE {pageIndex + 1} · {t('quiz.budgetPhase')}</Text>
+        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.budgetPhase')}</Text>
         <BudgetStepperPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -76,7 +76,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'final') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>PAGE {pageIndex + 1} · {t('quiz.finalPhase')}</Text>
+        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.finalPhase')}</Text>
         <BudgetStepperPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -94,7 +94,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'grid') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>PAGE {pageIndex + 1} · {t('quizGrid.phase')}</Text>
+        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quizGrid.phase')}</Text>
         <GridPage
           key={pageIndex}
           ageBand={ageBand}
@@ -127,9 +127,7 @@ export default function AdaptiveQuestion({
 const styles = StyleSheet.create({
   wrap: { paddingVertical: spacing.sm },
   phaseLabel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700',
-    color: colors.accentText, letterSpacing: 1.5, textTransform: 'uppercase',
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xs,
+    fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.accentText,
+    paddingHorizontal: spacing.sm, marginBottom: 2,
   },
 });

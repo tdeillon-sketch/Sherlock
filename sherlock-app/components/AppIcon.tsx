@@ -13,12 +13,11 @@ export type AppIconName =
   | 'self'      // you: one person, in a circle like a mirror
   | 'child'     // a grown-up and a child, the child in colour
   | 'close'     // two people and a heart
-  | 'answers'   // they answer: a person who speaks
   | 'observe'   // you describe them: an eye
   // The parts of the app
   | 'quiz' | 'profiles' | 'duo' | 'game' | 'map'
   // Home
-  | 'account' | 'mail'
+  | 'account' | 'mail' | 'again'
   // Duo: it's stuck, repair (a bandage); 'close' is get closer
   | 'care' | 'mend'
   // Parts of a profile: recognize (also Explore in the Duo), understand, support, go further
@@ -30,7 +29,6 @@ const TINT: Record<AppIconName, string> = {
   self: colors.accent,
   child: typeColor(5),
   close: typeColor(4),
-  answers: typeColor(3),
   observe: typeColor(9),
   quiz: colors.accent,
   profiles: typeColor(5),
@@ -39,6 +37,7 @@ const TINT: Record<AppIconName, string> = {
   map: typeColor(9),
   account: 'none',
   mail: 'none',
+  again: 'none',
   spark: colors.accent,
   care: colors.accent,
   sprout: typeColor(9),
@@ -83,14 +82,6 @@ export default function AppIcon({ name, size = 24, line = colors.text, tint }: {
           <Circle cx={17.4} cy={11.4} r={2.7} fill={fill} />
           <Path d="M12.4 20.5v-.3a5 5 0 0 1 10 0v.3z" fill={fill} />
           <Path d="M12 7.6C10.2 6.3 9.3 5.3 9.3 4.2a1.45 1.45 0 0 1 2.7-.75 1.45 1.45 0 0 1 2.7.75c0 1.1-.9 2.1-2.7 3.4z" fill={line} strokeWidth={0.8} />
-        </>
-      )}
-      {name === 'answers' && (
-        <>
-          <Circle cx={7.6} cy={11} r={3} fill={fill} />
-          <Path d="M1.8 20.5v-.2a5.8 5.8 0 0 1 11.6 0v.2z" fill={fill} />
-          <Path d="M14.2 3h6a2 2 0 0 1 2 2v3.4a2 2 0 0 1-2 2h-2.6L14.8 13v-2.6h-.6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-          <Path d="M15.2 6.7h4" />
         </>
       )}
       {name === 'observe' && (
@@ -140,6 +131,12 @@ export default function AppIcon({ name, size = 24, line = colors.text, tint }: {
         <>
           <Circle cx={12} cy={8} r={4} />
           <Path d="M4.2 20.4a7.8 7.8 0 0 1 15.6 0" />
+        </>
+      )}
+      {name === 'again' && (
+        <>
+          <Path d="M19.6 9.2A8 8 0 1 0 20 13.5" />
+          <Path d="M20.4 4.4v5h-5" />
         </>
       )}
       {name === 'mail' && (

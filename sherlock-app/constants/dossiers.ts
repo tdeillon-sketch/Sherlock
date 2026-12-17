@@ -26,11 +26,6 @@ export const TYPE_NAMES: Record<number, string> = {
   9: 'Médiateur',
 };
 
-export const TYPE_COLORS: Record<number, string> = {
-  1: '#6b8f71', 2: '#c0713a', 3: '#d4a437', 4: '#7b68b5',
-  5: '#4a90d9', 6: '#5b9e8f', 7: '#e07b54', 8: '#c0443a', 9: '#8fa68f',
-};
-
 // ── Types ──────────────────────────────────────────────────────
 
 export type CaseFormat = 'enquete' | 'citation' | 'faux_amis' | 'detail';

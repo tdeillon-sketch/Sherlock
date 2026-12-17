@@ -51,7 +51,7 @@ export interface PlayState {
   correct: boolean;
   xpEarned: number;
   fauxAmisAnswers: { a: number | null; b: number | null };
-  detailAnswered: number | null;
+  picked: number | null;   // the type chosen (every format but faux_amis)
 }
 
 const DEFAULT_PROGRESS: DossierProgress = {
@@ -267,7 +267,7 @@ export function useDossier() {
       correct: false,
       xpEarned: 0,
       fauxAmisAnswers: { a: null, b: null },
-      detailAnswered: null,
+      picked: null,
     });
     setScreen('playing');
   }, []);
@@ -326,7 +326,7 @@ export function useDossier() {
         correct = answerValue === c.answer;
         xpEarned = correct ? c.xp : 0;
       }
-      return { ...prev, answered: true, correct, xpEarned };
+      return { ...prev, answered: true, correct, xpEarned, picked: Number(answerValue) };
     });
   }, []);
 

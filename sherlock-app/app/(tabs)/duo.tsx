@@ -13,8 +13,8 @@ import { colors, fonts, spacing, radius } from '../../constants/theme';
 import { typeColor } from '../../constants/data';
 import { shortTypeName } from '../../constants/typeNames';
 import {
-  buildInstinctRounds, buildTriptychRounds, centerOf, scoreInstincts, scoreTriptych, stepsToSave,
-  type DeepenKind, type DeepenRound, type Deepening, type Instinct,
+  buildInstinctGroups, buildTriptychGroups, centerOf, scoreInstincts, scoreTriptych, stepsToSave,
+  type DeepenAnswers, type DeepenGroup, type DeepenKind, type Deepening, type Instinct,
 } from '../../constants/deepen';
 import type { AgeBand, EnneaType } from '../../constants/quiz_v3';
 import { openNewTest } from '../../constants/quizIntent';
@@ -240,9 +240,10 @@ function DuoScreen() {
   };
 
   // ── The optional steps, started from here for a saved person ──
-  const [step, setStep] = useState<{ kind: DeepenKind; member: FamilyMember; rounds: DeepenRound[] } | null>(null);
-  // Their six answers did not choose an instinct: said under their name.
-  const [even, setEven] = useState<string | null>(null);
+  const [step, setStep] = useState<{ kind: DeepenKind; member: FamilyMember; groups: DeepenGroup[] } | null>(null);
+  // Their answers did not choose anything: said under the questions.
+  const [even, setEven] = useState<{ id: string; kind: DeepenKind } | null>(null);
+  const evenOf = (s: Side) => (even && s.member?.id === even.id ? even.kind : null);
   const bandOf = (m: FamilyMember): AgeBand => (m.kind === 'self' ? 'adulte' : m.kind === 'child' ? 'enfant' : 'adulte-obs');
   const askFor = (kind: DeepenKind, side: 'a' | 'b') => {
     const m = (side === 'a' ? sideA : sideB).member;
@@ -251,21 +252,22 @@ function DuoScreen() {
       touch();
       setStep({
         kind, member: m,
-        rounds: kind === 'instinct'
-          ? buildInstinctRounds(bandOf(m))
-          : buildTriptychRounds(m.type as EnneaType, bandOf(m), new Set()),
+        groups: kind === 'instinct'
+          ? buildInstinctGroups(bandOf(m))
+          : buildTriptychGroups(m.type as EnneaType, bandOf(m), m.scores ?? {}),
       });
     };
   };
-  const finishStep = (rounds: DeepenRound[]) => {
+  const finishStep = (answers: DeepenAnswers) => {
     if (!step) return;
-    const { kind, member } = step;
+    const { kind, member, groups } = step;
     const mine = (what: (p: Picked) => Picked) => keep(member.id, member.type!, what);
-    const added: Deepening = kind === 'instinct' ? scoreInstincts(rounds) : scoreTriptych(member.type as EnneaType, member.scores ?? {}, rounds);
+    const added: Deepening = kind === 'instinct' ? scoreInstincts(groups, answers) : scoreTriptych(member.type as EnneaType, groups, answers);
     setStep(null);
     hapticSuccess();
-    if (kind === 'instinct') setEven(added.instinctEven ? member.id : null);
-    if (added.instinctEven) AccessibilityInfo.announceForAccessibility(t('deepen.instinct.even'));
+    const nothing = added.instinctEven || added.triptychEven;
+    setEven(nothing ? { id: member.id, kind } : null);
+    if (nothing) AccessibilityInfo.announceForAccessibility(t(`deepen.${kind}.even`));
     if (added.instincts) mine((p) => ({ ...p, instinct: added.instincts![0] }));
     if (added.triptych) {
       const voices: Voices = Object.fromEntries(added.triptych.map((n) => [centerOf(n), n]));
@@ -451,7 +453,7 @@ function DuoScreen() {
           {moment === 'closer' && (
             <DuoCloser
               rel={relation} a={a} b={b} turned={turned}
-              even={{ a: even != null && sideA.member?.id === even, b: even != null && sideB.member?.id === even }}
+              even={{ a: evenOf(sideA), b: evenOf(sideB) }}
               // A second tap takes the choice out.
               onInstinct={(side, instinct) => pick(side, (p) => ({ ...p, instinct: p.instinct === instinct ? undefined : instinct }))}
               onVoice={(side, center, type) => pick(side, (p) => {
@@ -475,7 +477,7 @@ function DuoScreen() {
     {step && (
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
         <DeepenFlow
-          key={step.kind} kind={step.kind} band={bandOf(step.member)} initialRounds={step.rounds}
+          key={step.kind} kind={step.kind} band={bandOf(step.member)} groups={step.groups}
           onDone={finishStep} onCancel={() => setStep(null)}
         />
       </View>

@@ -1,177 +1,112 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, AccessibilityInfo } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, AppState, View, Text, Pressable, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
-import { typeColor } from '../../constants/data';
 import { useT } from '../../i18n';
-import { openFeedbackEmail } from '../../utils/feedback';
-import { auth, getUserData, isAdmin, onAuthChange, trackScreen } from '../../constants/firebase';
-import { useLevelState, isUnlocked, FEATURE_LEVEL, type Feature } from '../../constants/levels';
+import { auth, isAdmin, loadFamily, onAuthChange, trackScreen, type Family, type FamilyMember } from '../../constants/firebase';
+import { useLevelState, isUnlocked } from '../../constants/levels';
 import { openNewTest } from '../../constants/quizIntent';
-import { LevelBars, lockedA11y } from '../../components/LockedFeature';
+import { openDuo } from '../../constants/duoIntent';
+import { MOMENTS, momentOfDay } from '../../constants/windows';
 import TabScrollView from '../../components/TabScrollView';
-import { JournalTeaser } from '../../components/JournalCard';
-import AppIcon, { IconDisc, type AppIconName } from '../../components/AppIcon';
+import House from '../../components/House';
+import NightSky from '../../components/NightSky';
+import AppIcon from '../../components/AppIcon';
 
 // ═══════════════════════════════════════════════════════════════
 //  HOME
 //
-//  Little to read, everything one tap away:
-//    what this app is for → the next step → the parts of the app → the
-//    question of the day → what you can reach → why this app (Thomas).
-//  Levels (constants/levels.ts): every part is listed, the ones not open
-//  yet greyed with their level (they open on a screen that says which test
-//  opens them). "Next step" is the next level until level 3, then "where to
-//  start" for someone who has not taken their own test; the question of the
-//  day comes with the journal, at level 3.
+//  One idea, shown rather than explained: not everybody lives in the world
+//  the same way. One moment of family life, one house, nine windows
+//  (components/House). Under the house, one thing to do at most: find your
+//  own window, then someone else's, then look at what happens between two
+//  people of the family. The tabs below already lead to the rest.
 // ═══════════════════════════════════════════════════════════════
 
-// The parts of the app. The four tabs reuse their tab label (tabs.*) so the
-// home never drifts from the tab bar.
-const PARTS: { icon: AppIconName; tint: string; titleKey: string; descKey: string; route: string; feature?: Feature }[] = [
-  { icon: 'quiz',     tint: colors.accent, titleKey: 'tabs.quiz',        descKey: 'home.quizShort',     route: '/quiz' },
-  { icon: 'profiles', tint: typeColor(5),  titleKey: 'tabs.profiles',    descKey: 'home.profilesShort', route: '/profiles',    feature: 'profiles' },
-  { icon: 'duo',      tint: typeColor(4),  titleKey: 'tabs.duo',         descKey: 'home.duoShort',      route: '/duo',         feature: 'duo' },
-  { icon: 'game',     tint: typeColor(3),  titleKey: 'tabs.celebrities', descKey: 'home.gameShort',     route: '/celebrities', feature: 'game' },
-  { icon: 'map',      tint: typeColor(9),  titleKey: 'home.guideMapTitle', descKey: 'home.mapShort',    route: '/family-map',  feature: 'familyMap' },
-];
-
-// Texts stored as one string with blank lines between paragraphs.
-const paragraphs = (s: string) => s.split('\n\n').map((p) => p.trim()).filter(Boolean);
+const isTyped = (m: FamilyMember | null): m is FamilyMember => !!m && m.type != null && m.type >= 1 && m.type <= 9;
 
 export default function HomeScreen() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [admin, setAdmin] = useState(isAdmin(auth.currentUser));
   const { level, self } = useLevelState();
 
-  // Re-evaluate admin status when auth changes
-  useEffect(() => {
-    return onAuthChange((u) => setAdmin(isAdmin(u)));
-  }, []);
+  // Another account: its own family, not the one of before.
+  const [family, setFamily] = useState<Family | null>(null);
+  useEffect(() => onAuthChange((u) => { setAdmin(isAdmin(u)); setFamily(null); }), []);
 
-  // Track screen view (analytics)
   useEffect(() => {
     trackScreen('home').catch(() => {});
   }, []);
 
-  const [whyOpen, setWhyOpen] = useState(false);
-  // Opened: VoiceOver goes to the start of the text, not to what follows it.
-  const whyStart = useRef<React.ComponentRef<typeof Text>>(null);
-  useEffect(() => {
-    if (whyOpen && whyStart.current) AccessibilityInfo.sendAccessibilityEvent(whyStart.current, 'focus');
-  }, [whyOpen]);
-
-  // Level 3: what the account in use is missing. Asked of its results, not of
-  // the counts on this phone, which can belong to someone else or predate the
-  // levels. Until they have answered, nothing is suggested.
-  const [missing, setMissing] = useState<'all' | 'own' | null>(null);
   useFocusEffect(
     useCallback(() => {
       const uid = auth.currentUser?.uid;
-      if (level < 3 || !uid) return;
+      if (!uid) return;
       let alive = true;
-      getUserData(uid)
-        .then((d) => {
-          if (!alive) return;
-          const tests = d?.quizResults ?? [];
-          setMissing(
-            tests.some((r) => r?.mode === 'adulte') ? null
-              : tests.length || (d as any)?.childProfiles?.length ? 'own' : 'all',
-          );
-        })
+      loadFamily(uid)
+        .then((f) => { if (alive && auth.currentUser?.uid === uid) setFamily(f); })
         .catch(() => {});
       return () => { alive = false; };
-    }, [level]),
+    }, []),
   );
 
-  // ── The next step: the next level, or where to start ──
-  const nextStep = level < 3
-    ? {
-        title: t(level === 1 ? 'levels.l1Title' : 'levels.l2Title'),
-        body: t(level === 1 ? 'levels.l1Body' : self ? 'levels.l2BodySelf' : 'levels.l2BodyOther'),
-      }
-    : !missing ? null
-    : missing === 'all' ? { title: t('home.startTitle'), body: t('home.startBody') }
-    : { title: t('home.ownTitle'), body: t('home.ownBody') };
-  const nextSection = nextStep && (
-    <View style={[styles.card, styles.nextCard]}>
-      {level < 3 && (
-        <View style={styles.levelRow} accessible accessibilityLabel={t('levels.kicker', { n: level })}>
-          <Text style={styles.kicker}>{t('levels.kicker', { n: level })}</Text>
-          <LevelBars level={level} />
-        </View>
-      )}
-      <Text style={styles.nextTitle} accessibilityRole="header">{nextStep.title}</Text>
-      <Text style={styles.nextBody}>{nextStep.body}</Text>
-      <Pressable
-        onPress={() => openNewTest()}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}
-      >
-        <Text style={styles.ctaText}>{t('levels.cta')}  →</Text>
-      </Pressable>
-      {level < 3 && <Text style={styles.free}>{t('levels.free')}</Text>}
-    </View>
-  );
-
-  // ── The parts of the app: four tiles, then the family map ──
-  const part = (p: typeof PARTS[number], wide: boolean) => {
-    const open = !p.feature || isUnlocked(p.feature, level);
-    const badge = !open && p.feature && (
-      <Text style={styles.levelPill} maxFontSizeMultiplier={1.4}>{t('locked.badge', { n: FEATURE_LEVEL[p.feature] })}</Text>
-    );
-    const fade = !open && styles.lockedFade;
-    // Level 1: someone close cannot be tested yet.
-    const desc = t(p.icon === 'quiz' && !isUnlocked('proche', level) ? 'home.quizShortL1' : p.descKey);
-    const texts = (
-      <>
-        <Text style={[styles.partTitle, !open && styles.lockedText]}>{t(p.titleKey)}</Text>
-        <Text style={[styles.partDesc, !open && styles.lockedText]}>{desc}</Text>
-      </>
-    );
-    return (
-      <Pressable
-        key={p.route}
-        onPress={() => router.push(p.route as never)}
-        accessibilityRole="button"
-        accessibilityLabel={`${open || !p.feature ? t(p.titleKey) : lockedA11y(t, t(p.titleKey), p.feature)}. ${desc}`}
-        style={({ pressed }) => [styles.card, wide ? styles.wide : styles.tile, !open && styles.locked, pressed && styles.pressed]}
-      >
-        {open && (
-          <LinearGradient
-            colors={[p.tint + '4d', p.tint + '0d']}
-            start={{ x: 0, y: 0 }}
-            end={wide ? { x: 1, y: 0 } : { x: 0.6, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        {wide ? (
-          <>
-            <IconDisc name={p.icon} size={52} style={fade} />
-            <View style={styles.flex}>{texts}</View>
-            {badge || <Text style={styles.chevron}>›</Text>}
-          </>
-        ) : (
-          <>
-            <View style={styles.tileHead}>
-              <IconDisc name={p.icon} size={52} style={fade} />
-              {badge}
-            </View>
-            <View>{texts}</View>
-          </>
-        )}
-      </Pressable>
-    );
+  // ── The moment: one a day, another on demand ──
+  const moments = MOMENTS[locale];
+  const [at, setAt] = useState(() => momentOfDay(new Date()));
+  const [entered, setEntered] = useState<number[]>([]);
+  const moment = moments[at % moments.length];
+  const another = () => {
+    const n = (at + 1) % moments.length;
+    setEntered([]);
+    setAt(n);
+    AccessibilityInfo.announceForAccessibility(moments[n].text);
   };
+  // The app can stay open overnight: the next day brings its own moment.
+  const day = useRef(new Date().toDateString());
+  const refreshDay = useCallback(() => {
+    const now = new Date();
+    if (now.toDateString() === day.current) return;
+    day.current = now.toDateString();
+    setEntered([]);
+    setAt(momentOfDay(now));
+  }, []);
+  useFocusEffect(refreshDay);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refreshDay(); });
+    return () => sub.remove();
+  }, [refreshDay]);
+
+  // ── Who lives behind which window ──
+  const others = useMemo(() => (family ? [...family.children, ...family.adults].filter(isTyped) : []), [family]);
+  const me = isTyped(family?.self ?? null) ? family!.self : null;
+  const residents = useMemo(() => {
+    const by: Record<number, string[]> = {};
+    if (me) by[me.type as number] = [t('home.you')];
+    others.forEach((m) => { (by[m.type as number] ??= []).push(m.name); });
+    return by;
+  }, [me, others, locale]);
+
+  const left = 9 - entered.length;
+  const hint = left === 9 ? t('home.hintStart') : left === 0 ? t('home.hintAll') : left === 1 ? t('home.hintOne') : t('home.hintLeft', { n: left });
+
+  // ── One thing to do, at most ──
+  const someone = others.length ? others[at % others.length] : null;
+  const step =
+    level === 1 || (level === 3 && family && !me)
+      ? { title: t('home.ownTitle'), body: t('home.ownBody'), cta: t('levels.cta'), go: () => openNewTest() }
+    : level === 2 || (family && !someone)
+      ? { title: t(level === 2 && !self ? 'home.ownTitle' : 'home.secondTitle'), body: level === 2 ? t(self ? 'levels.l2BodySelf' : 'levels.l2BodyOther') : t('home.secondBody'), cta: t('levels.cta'), go: () => openNewTest() }
+    : me && someone
+      ? {
+          title: t(me.type === someone.type ? 'home.pairSame' : 'home.pairOther', { name: someone.name }),
+          body: t('home.pairBody'), cta: t('home.pairCta'), go: () => openDuo(me.id, someone.id),
+        }
+    : null;
 
   return (
-    <TabScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* ── Top bar (brand + account) ── */}
+    <TabScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <NightSky height={760} rain={moment.id === 'rain'} />
+
       <View style={styles.topBar}>
         <View style={styles.brandRow}>
           <View style={styles.brandSquare}>
@@ -203,70 +138,56 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <View style={styles.intro}>
-        <Text style={styles.introTitle} accessibilityRole="header">{t('home.introTitle')}</Text>
-        <Text style={styles.introBody}>{t('home.introBody')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('home.title')}</Text>
+
+      <View style={styles.moment}>
+        <View style={styles.flex}>
+          <Text style={styles.momentKicker}>{t('home.momentKicker')}</Text>
+          <Text style={styles.momentText}>{moment.text}</Text>
+        </View>
+        <Pressable
+          onPress={another}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.another')}
+          style={({ pressed }) => [styles.another, pressed && { opacity: 0.6 }]}
+        >
+          <AppIcon name="again" size={22} />
+        </Pressable>
       </View>
 
-      {nextSection}
+      <House
+        moment={moment}
+        entered={entered}
+        onEnter={(n) => setEntered((e) => (e.includes(n) ? e : [...e, n]))}
+        residents={residents}
+        onMore={isUnlocked('profiles', level) ? (n) => router.push(`/profiles/${n}` as never) : undefined}
+      />
 
-      <View style={styles.parts}>
-        <View style={styles.tileRow}>{PARTS.slice(0, 2).map((p) => part(p, false))}</View>
-        <View style={styles.tileRow}>{PARTS.slice(2, 4).map((p) => part(p, false))}</View>
-        {part(PARTS[4], true)}
-      </View>
+      <Text style={styles.hint}>{hint}</Text>
+      <Text style={styles.closing}>{t('home.closing')}</Text>
 
-      {isUnlocked('journal', level) && <View style={styles.journal}><JournalTeaser /></View>}
-
-      {/* ── What you can reach by going deep ── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">{t('home.reachTitle')}</Text>
-        {paragraphs(t('home.reachBody')).map((p, i) => (
-          <View key={i} style={styles.reachRow}>
-            <View style={[styles.reachDot, { backgroundColor: [colors.accent, typeColor(5), typeColor(3)][i % 3] }]} />
-            <Text style={styles.reachText}>{p}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* ── Why this app: a few lines, the whole text on demand ── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">{t('home.whyTitle')}</Text>
-        {whyOpen
-          ? paragraphs(t('home.whyBody')).map((p, i) => <Text key={i} ref={i === 0 ? whyStart : undefined} style={styles.whyBody}>{p}</Text>)
-          : <Text style={styles.whyLead}>{t('home.whyLead')}</Text>}
-        {!whyOpen && (
-          <Pressable
-            onPress={() => setWhyOpen(true)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.linkText}>{t('home.whyMore')}</Text>
+      {step && (
+        <View style={styles.step}>
+          <Text style={styles.stepTitle} accessibilityRole="header">{step.title}</Text>
+          <Text style={styles.stepBody}>{step.body}</Text>
+          <Pressable onPress={step.go} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.ctaText}>{step.cta}  →</Text>
           </Pressable>
-        )}
-        <Text style={styles.whySignature}>{t('home.whySignature')}</Text>
-      </View>
-
-      <Pressable
-        onPress={() => openFeedbackEmail(t)}
-        accessibilityRole="link"
-        style={({ pressed }) => [styles.feedback, pressed && { opacity: 0.6 }]}
-      >
-        <AppIcon name="mail" size={22} line={colors.accentText} />
-        <Text style={[styles.linkText, styles.flex]}>{t('feedback.homeLink')}</Text>
-      </Pressable>
+        </View>
+      )}
     </TabScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingBottom: spacing.xxl + spacing.xl },
+  content: { paddingBottom: spacing.xl },
+  flex: { flex: 1 },
 
   // ── Top bar ──
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 56, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
+    paddingTop: 56, paddingHorizontal: spacing.lg,
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandSquare: {
@@ -274,9 +195,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: 'center', justifyContent: 'center',
   },
-  brandSquareLetter: {
-    fontFamily: fonts.serifItalic, fontSize: 16, fontWeight: '500', color: colors.white,
-  },
+  brandSquareLetter: { fontFamily: fonts.serifItalic, fontSize: 16, fontWeight: '500', color: colors.white },
   brandLabel: {
     fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted,
     letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: '600',
@@ -287,84 +206,39 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
-  adminBtn: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: colors.accent,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  adminBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   adminBtnText: { color: colors.white, fontSize: 18, fontWeight: '700' },
 
-  // ── Shared ──
-  flex: { flex: 1 },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.985 }] },
-  card: {
-    borderRadius: radius.lg, overflow: 'hidden',
+  title: {
+    fontFamily: fonts.serifItalic, fontSize: 27, lineHeight: 36, color: colors.white,
+    paddingHorizontal: spacing.lg, marginTop: spacing.md,
+  },
+
+  // ── The moment ──
+  moment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.lg, marginTop: 12, marginBottom: 6 },
+  momentKicker: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft },
+  momentText: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.accentLight },
+  another: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.subtle25,
+  },
+
+  hint: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.textSoft, textAlign: 'center', marginTop: 12, paddingHorizontal: spacing.lg },
+  closing: {
+    fontFamily: fonts.serifItalic, fontSize: 21, lineHeight: 30, color: colors.text, textAlign: 'center',
+    marginTop: spacing.xl, paddingHorizontal: spacing.xl,
+  },
+
+  // ── One thing to do ──
+  step: {
+    margin: spacing.md, marginTop: spacing.xl, padding: 20, borderRadius: radius.lg,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.subtle12,
   },
-  section: { marginHorizontal: spacing.lg, marginTop: spacing.xl },
-  sectionTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 28, color: colors.text },
-  link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  linkText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.accentText },
-  chevron: { fontSize: 24, color: colors.textMuted },
-
-  // ── What this app is for ──
-  intro: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.lg },
-  introTitle: { fontFamily: fonts.serifItalic, fontSize: 32, lineHeight: 41, color: colors.text },
-  introBody: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 24, color: colors.textSoft, marginTop: spacing.sm },
-
-  // ── Next step ──
-  nextCard: {
-    marginHorizontal: spacing.md, marginBottom: 12, padding: 20,
-    backgroundColor: colors.accentFill, borderColor: colors.accent,
-  },
-  levelRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    gap: spacing.sm, marginBottom: spacing.sm,
-  },
-  kicker: { fontFamily: fonts.sans, fontSize: 13, fontWeight: '700', color: colors.accentText },
-  nextTitle: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 28, color: colors.text },
-  nextBody: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.textSoft, marginTop: 4 },
+  stepTitle: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 29, color: colors.text },
+  stepBody: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.textSoft, marginTop: 4 },
   cta: {
     minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center',
     borderRadius: 24, backgroundColor: colors.accentStrong,
   },
   ctaText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.white },
-  free: {
-    fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.textSoft,
-    textAlign: 'center', marginTop: 12,
-  },
-
-  // ── The parts of the app ──
-  parts: { paddingHorizontal: spacing.md, gap: 12 },
-  tileRow: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, padding: spacing.md, justifyContent: 'space-between', gap: 20 },
-  tileHead: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-start', justifyContent: 'space-between' },
-  wide: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: spacing.md },
-  partTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 27, color: colors.text },
-  partDesc: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 19, color: colors.textSoft, marginTop: 2 },
-  // Not open yet: greyed, with the level that opens it
-  locked: { backgroundColor: 'transparent' },
-  lockedFade: { opacity: 0.45 },
-  lockedText: { color: colors.textMuted },
-  levelPill: {
-    fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.textSoft,
-    borderWidth: 1, borderColor: colors.subtle25, borderRadius: 12,
-    paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden',
-  },
-
-  journal: { marginHorizontal: spacing.md, marginTop: 12 },
-
-  // ── Reach ──
-  reachRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  reachDot: { width: 10, height: 10, borderRadius: 5, marginTop: 7 },
-  reachText: { flex: 1, fontFamily: fonts.sans, fontSize: 15.5, lineHeight: 23, color: colors.textSoft },
-
-  // ── Why this app ──
-  whyLead: { fontFamily: fonts.serifItalic, fontSize: 18, lineHeight: 28, color: colors.textSoft, marginTop: spacing.sm },
-  whyBody: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 24, color: colors.textSoft, marginTop: spacing.md },
-  whySignature: { fontFamily: fonts.serifItalic, fontSize: 22, color: colors.text, marginTop: spacing.sm },
-  feedback: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44,
-    marginHorizontal: spacing.lg, marginTop: spacing.lg,
-  },
 });

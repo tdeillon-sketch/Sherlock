@@ -12,6 +12,7 @@ import { triptychKey, type DeepenKind, type Deepening } from '../constants/deepe
 import { instinctName, subtypeSheet } from '../constants/instincts';
 import { triptychSheet } from '../constants/triptychs';
 import { useT } from '../i18n';
+import { Part } from './PageParts';
 
 interface Props {
   topType: number;
@@ -44,7 +45,7 @@ export default function DeepenCard({ topType, secondLead, deep, isChild, onStart
         <Text style={styles.rowTitle}>{t(`deepen.${kind}.title`)}</Text>
         <Text style={styles.rowDesc}>{t(`deepen.${kind}.desc`)}</Text>
       </View>
-      <Text style={styles.arrow}>›</Text>
+      <Text style={styles.arrow}>→</Text>
     </Pressable>
   );
   const links = (kind: DeepenKind) => (
@@ -79,12 +80,11 @@ export default function DeepenCard({ topType, secondLead, deep, isChild, onStart
   );
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{t('deepen.cardTitle')}</Text>
-      <Text style={styles.body}>{t(isChild ? 'deepen.cardBodyChild' : 'deepen.cardBody')}</Text>
+    <Part title={t('deepen.cardTitle')} text={t(isChild ? 'deepen.cardBodyChild' : 'deepen.cardBody')}>
       {/* Two leads: say which one the steps start from. */}
       {secondLead != null && <Text style={styles.note}>{t('deepen.fromLead', { n: topType })}</Text>}
       {deep?.instinctEven && <Text style={styles.note}>{t('deepen.instinct.even')}</Text>}
+      {deep?.triptychEven && <Text style={styles.note}>{t('deepen.triptych.even')}</Text>}
 
       {instincts && subtype ? (
         <View style={styles.done}>
@@ -121,34 +121,25 @@ export default function DeepenCard({ topType, secondLead, deep, isChild, onStart
           {links('triptych')}
         </View>
       ) : invite('triptych')}
-    </View>
+    </Part>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.border, gap: spacing.sm,
-  },
-  title: { fontFamily: fonts.serif, fontSize: 18, color: colors.text },
-  body: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.textSoft, marginBottom: spacing.xs },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    padding: spacing.md, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md,
+    paddingVertical: 12, paddingHorizontal: spacing.md, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.subtle25,
   },
-  rowTitle: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
+  rowTitle: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 24, color: colors.text },
   rowDesc: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft },
-  arrow: { fontFamily: fonts.sans, fontSize: 24, color: colors.accentText },
-  done: { paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, gap: 4 },
-  kicker: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', letterSpacing: 1,
-    textTransform: 'uppercase', color: colors.accentText,
-  },
+  arrow: { fontFamily: fonts.sans, fontSize: 20, color: colors.accentText },
+  done: { marginTop: spacing.md, gap: 4 },
+  kicker: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.accentText },
   doneTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.text },
   doneName: { fontFamily: fonts.serifItalic, fontSize: 16, color: colors.textSoft },
   doneText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft, marginTop: 4 },
-  note: { fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
+  note: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginTop: 4 },
   badges: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginVertical: spacing.xs },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   badgeLead: { width: 48, height: 48, borderRadius: 24 },

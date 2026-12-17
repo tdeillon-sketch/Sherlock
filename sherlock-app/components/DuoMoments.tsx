@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius, spacing } from '../constants/theme';
 import { typeColor } from '../constants/data';
-import { CENTER_TYPES, INSTINCTS, centerOf, type Center, type Instinct } from '../constants/deepen';
+import { CENTER_TYPES, INSTINCTS, centerOf, type Center, type DeepenKind, type Instinct } from '../constants/deepen';
 import { instinctName } from '../constants/instincts';
 import { shortTypeName } from '../constants/typeNames';
 import { duoText } from '../constants/duoTexts';
@@ -243,11 +243,11 @@ export function DuoRepair({ rel, a, b }: Pair) {
 export interface CloserActions {
   /** a is on the right of the screen: the voices follow the wheels. */
   turned: boolean;
-  /** The six answers did not choose an instinct. */
-  even: { a: boolean; b: boolean };
+  /** The step whose answers did not choose anything, for that person. */
+  even: { a: DeepenKind | null; b: DeepenKind | null };
   onInstinct: (side: 'a' | 'b', instinct: Instinct) => void;
   onVoice: (side: 'a' | 'b', center: Center, type: number) => void;
-  /** The six questions, for a saved person whose step is missing. */
+  /** The questions, for a saved person whose step is missing. */
   askInstinct: { a: (() => void) | null; b: (() => void) | null };
   askVoices: { a: (() => void) | null; b: (() => void) | null };
 }
@@ -279,7 +279,7 @@ export function DuoCloser({ rel, a, b, turned, even, onInstinct, onVoice, askIns
     say(other == null ? `${label(p)}, ${shortTypeName(n, locale)}`
       : side === 'a' ? meetLine(n, other, locale) : meetLine(other, n, locale));
   };
-  const six = (p: DuoPerson) => (p.reader ? t('duo.sixForYou') : t('duo.sixFor', { name: p.name }));
+  const askLabel = (p: DuoPerson) => (p.reader ? t('duo.askForYou') : t('duo.askFor', { name: p.name }));
 
   return (
     <>
@@ -322,8 +322,8 @@ export function DuoCloser({ rel, a, b, turned, even, onInstinct, onVoice, askIns
               })}
             </View>
             {p.instinct && <Text style={styles.body}>{loveLine(p, p.instinct)}</Text>}
-            {!p.instinct && even[side] && <Text style={styles.note}>{t('deepen.instinct.even')}</Text>}
-            {!p.instinct && askInstinct[side] && <More text={six(p)} onPress={askInstinct[side]!} />}
+            {!p.instinct && even[side] === 'instinct' && <Text style={styles.note}>{t('deepen.instinct.even')}</Text>}
+            {!p.instinct && askInstinct[side] && <More text={askLabel(p)} onPress={askInstinct[side]!} />}
           </View>
         ))}
         {a.instinct && b.instinct && (
@@ -378,7 +378,10 @@ export function DuoCloser({ rel, a, b, turned, even, onInstinct, onVoice, askIns
           );
         })}
         {sides.map(([side, p]) => askVoices[side] && CENTER_ORDER.some((c) => p.voices[c] == null) && (
-          <More key={side} text={six(p)} onPress={askVoices[side]!} />
+          <React.Fragment key={side}>
+            {even[side] === 'triptych' && <Text style={styles.note}>{t('deepen.triptych.even')}</Text>}
+            <More text={askLabel(p)} onPress={askVoices[side]!} />
+          </React.Fragment>
         ))}
       </View>
 
