@@ -1249,7 +1249,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Votre exigence + la sienne = surenchère. Il se critique déjà : il n'a pas besoin que vous en rajoutiez. Le perfectionnisme à deux peut devenir étouffant.",
     conseil: "Remplacez une critique sur deux par un compliment sincère. Et autorisez l'erreur : la vôtre comme la sienne.",
     parentSoutien: "Vous croyez l'aider à viser plus haut ; vous validez sa pire petite voix. Quand il ramène un 18/20 et que votre première phrase est « c'était quoi, les deux points ? », vous ne corrigez pas un détail technique, vous donnez raison à la voix qui lui souffle déjà « tu n'es jamais assez ». Il pensait avoir bien fait. Il comprend qu'il n'a jamais bien fait. Cette équation, posée par celui dont il a le plus besoin, ne se déconstruit pas.",
-    parentChallenge: "Ce que vous appelez ses « défauts » est exactement ce que votre conjoint·e essaie de vous dire de vous depuis des années. Sa tension permanente, son besoin d'avoir raison, son incapacité à lâcher : vous les supportez d'autant moins chez lui que vous les reconnaissez sans pouvoir le nommer. Le corriger, c'est continuer à vous taire à vous-même. Tant que vous ne déposerez pas vos propres armes, lui n'apprendra qu'à mieux fourbir les siennes.",
+    parentChallenge: "Ce que vous appelez ses « défauts » est exactement ce que votre partenaire essaie de vous dire de vous depuis des années. Sa tension permanente, son besoin d'avoir raison, son incapacité à lâcher : vous les supportez d'autant moins chez lui que vous les reconnaissez sans pouvoir le nommer. Le corriger, c'est continuer à vous taire à vous-même. Tant que vous ne déposerez pas vos propres armes, lui n'apprendra qu'à mieux fourbir les siennes.",
   },
   "1-2": {
     pointsForts: "Votre cadre rassure votre enfant Type 2 qui aime savoir comment plaire. Il se sent en sécurité avec votre clarté.",
@@ -1304,7 +1304,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Votre cadre l'aide à structurer sa journée. Il accepte vos règles sans heurts ni rébellion ouverte.",
     vigilances: "Sa lenteur vous agace, votre pression le fait disparaître. Il devient fantôme sous votre exigence.",
     conseil: "Donnez-lui du temps pour répondre, pour décider, pour faire. Demandez-lui son avis : il l'a, mais ne le donne pas spontanément.",
-    parentSoutien: "Son « oui » à tout n'est pas un accord, c'est une disparition. Vous êtes soulagé·e d'avoir un enfant facile, sans voir qu'il s'efface parce qu'il a compris très tôt que ses désirs n'ont pas leur place face à vos exigences. Vous pensez avoir un enfant docile. Vous aurez bientôt un enfant absent : physiquement présent, mais introuvable quand vous chercherez vraiment à le rencontrer.",
+    parentSoutien: "Son « oui » à tout n'est pas un accord, c'est une disparition. Avoir un enfant facile vous soulage, et vous ne voyez pas qu'il s'efface parce qu'il a compris très tôt que ses désirs n'ont pas leur place face à vos exigences. Vous pensez avoir un enfant docile. Vous aurez bientôt un enfant absent : physiquement présent, mais introuvable quand vous chercherez vraiment à le rencontrer.",
     parentChallenge: "Sa lenteur vous fait monter la mayonnaise comme rien d'autre. Ce n'est pas sa lenteur qui vous agace, c'est ce qu'elle révèle : que votre course acharnée n'est peut-être pas le seul rythme légitime. Chaque fois que vous le bousculez, vous défendez la nécessité de votre propre fuite en avant. Lui propose, simplement, un autre rythme.",
   },
 
@@ -1320,7 +1320,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Tendresse mutuelle, complicité affective. Vous vous comprenez sans mots dans le registre du cœur.",
     vigilances: "Vous risquez de l'élever dans l'idée qu'aimer = se sacrifier. Il oubliera ses propres besoins comme vous oubliez les vôtres.",
     conseil: "Apprenez-lui à dire « non » et à recevoir. Modélisez-le en prenant soin de vous-même devant lui.",
-    parentSoutien: "Quand il vous apporte la tasse de café avant que vous l'ayez demandée, vous êtes touché·e, mais regardez bien : il vous copie. Il apprend de vous que l'amour, c'est deviner les besoins de l'autre avant les siens. Cette leçon, vous l'avez payée cher toute votre vie. Vous êtes en train de la lui transmettre intégralement, avec votre reconnaissance en cadeau d'emballage.",
+    parentSoutien: "Quand il vous apporte la tasse de café avant que vous l'ayez demandée, cela vous touche, mais regardez bien : il vous copie. Il apprend de vous que l'amour, c'est deviner les besoins de l'autre avant les siens. Cette leçon, vous l'avez payée cher toute votre vie. Vous êtes en train de la lui transmettre intégralement, avec votre reconnaissance en cadeau d'emballage.",
     parentChallenge: "Cet enfant est votre miroir, et ce qu'il vous renvoie vous gêne. Vous l'aimez par élan, oui, et aussi parce qu'il comble ce vide affectif que vous portez depuis toujours. Sa générosité vous nourrit plus que vous ne la nourrissez, dans un échange discrètement inversé. Pour le libérer du piège, il faudrait d'abord reconnaître que vous y êtes encore.",
   },
   "2-3": {
@@ -1349,21 +1349,21 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Si vous montrez vous-même de l'inquiétude, il l'absorbe et la décuple. Votre calme est son ancre.",
     conseil: "Soyez la « base sûre » qui ne tremble pas. Et encouragez son autonomie progressive : il a besoin d'apprendre qu'il peut s'en sortir seul.",
     parentSoutien: "Sa sécurité ne viendra pas de vos « oui je t'aime » à répétition, elle viendra de votre fiabilité silencieuse, celle qui ne quémande pas de « merci ». Il vous pose pour la dixième fois la même question rassurante, vous répondez patiemment, mais votre patience n'est pas neutre : il sent qu'il vous épuise, et ça ajoute à son anxiété au lieu de la calmer. Il a besoin d'un parent qui ne vacille pas. Pas d'un parent qui se sacrifie.",
-    parentChallenge: "Sa méfiance instinctive vous blesse : vous donnez tant, et il doute de vous. Cette méfiance touche exactement là où ça fait mal : votre attente secrète de gratitude. Vous voulez être aimé·e en retour de ce que vous donnez. Lui vous demande de l'aimer sans solde, sans retour garanti : la seule forme d'amour qui puisse le sécuriser.",
+    parentChallenge: "Sa méfiance instinctive vous blesse : vous donnez tant, et il doute de vous. Cette méfiance touche exactement là où ça fait mal : votre attente secrète de gratitude. Vous voulez de l'amour en retour de ce que vous donnez. Lui vous demande de l'aimer sans solde, sans retour garanti : la seule forme d'amour qui puisse le sécuriser.",
   },
   "2-7": {
     pointsForts: "Sa joie de vivre vous remplit. Vous savez participer à ses aventures sans étouffer son enthousiasme.",
     vigilances: "Il fuit les émotions difficiles. Si vous évitez aussi, vous l'aidez à se construire une carapace de gaieté.",
     conseil: "Aidez-le à nommer la tristesse, la peur, la déception. Restez disponible quand la fête est finie.",
     parentSoutien: "Votre déception « non dite » est plus toxique que votre colère franche. Vous aviez prévu un moment ensemble, il s'est laissé happer ailleurs, vous lâchez « ce n'est pas grave, fais comme tu veux » avec ce ton-là. Il capte parfaitement votre déception enveloppée, et il apprendra à vous éviter pour ne pas sentir cette culpabilité collante. Vous perdrez exactement ce que vous cherchiez : sa présence libre.",
-    parentChallenge: "Sa fuite vers l'ailleurs vous met à plat. Vous avez toujours cru qu'aimer, c'était être là, dispo, présent. Il vous dit que parfois aimer c'est partir. Son désir de liberté vous confronte à votre dépendance affective, cette peur silencieuse d'être seul·e. Le libérer signifie lâcher la corde invisible, et sentir, peut-être pour la première fois, le vide qu'elle cachait.",
+    parentChallenge: "Sa fuite vers l'ailleurs vous met à plat. Vous avez toujours cru qu'aimer, c'était être là, dispo, présent. Il vous dit que parfois aimer c'est partir. Son désir de liberté vous confronte à votre dépendance affective, cette peur silencieuse de la solitude. Le libérer signifie lâcher la corde invisible, et sentir, peut-être pour la première fois, le vide qu'elle cachait.",
   },
   "2-8": {
     pointsForts: "Vous voyez son cœur tendre derrière la carapace. Avec vous, il peut baisser sa garde.",
     vigilances: "Il refuse d'être materné. Vos « mon bébé » et vos câlins envahissants déclenchent sa rébellion.",
     conseil: "Aimez-le avec respect, pas avec mièvrerie. Reconnaissez sa force au lieu de la voir comme un problème à adoucir.",
     parentSoutien: "Avec cet enfant, votre demande affective camouflée se prend un « non » direct. Vous lui dites « tu pourrais être plus gentil avec ta sœur », il répond « non », sans agressivité, juste clair. Votre sang ne fait qu'un tour : comment ose-t-il ? Parce qu'il n'a pas encore appris que l'amour, c'est obéir à votre besoin déguisé en conseil. Votre travail n'est pas de le faire plier, c'est d'apprendre de lui qu'on peut dire non sans cesser d'aimer.",
-    parentChallenge: "Cet enfant ne vous récompense pas, et ça vous brise quelque chose. Vous donnez, il ne remercie pas. Vous proposez, il prend ce qu'il veut. Votre Orgueil de bienfaiteur·rice se cogne à sa pure verticalité, et il vous oblige à choisir : continuer à donner pour obtenir, ou apprendre à donner juste parce que c'est donner. Seule la deuxième voie le gardera près de vous.",
+    parentChallenge: "Cet enfant ne vous récompense pas, et ça vous brise quelque chose. Vous donnez, il ne remercie pas. Vous proposez, il prend ce qu'il veut. Votre Orgueil de faire le bien se cogne à sa pure verticalité, et il vous oblige à choisir : continuer à donner pour obtenir, ou apprendre à donner juste parce que c'est donner. Seule la deuxième voie le gardera près de vous.",
   },
   "2-9": {
     pointsForts: "Tendresse paisible, foyer doux. Vous vous accordez naturellement sur le rythme et l'harmonie.",
@@ -1392,8 +1392,8 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous comprenez sa quête de réussite et savez la canaliser. Vous parlez la même langue du résultat.",
     vigilances: "Risque d'élever un « petit performeur » coupé de lui-même. Il vous imite, y compris dans vos angles morts.",
     conseil: "Montrez-lui que vous l'aimez quand il échoue, pas seulement quand il brille. Modélisez le repos et la vulnérabilité.",
-    parentSoutien: "Vous ne l'aimerez pas moins s'il échoue, vous en êtes sûr·e. Mais lui n'en est pas sûr, parce qu'il ne vous a jamais vu·e fêter autre chose qu'une victoire. Quand il revient avec une coupe, c'est la fête à la maison ; quand il revient sans, le silence se charge. Il courra toute sa vie pour ne pas avoir à tester votre amour dans l'échec.",
-    parentChallenge: "Cet enfant est exactement ce que vous êtes devenu·e : brillant, adaptable, stratégique. Vous le regardez et vous devinez déjà son avenir. Le problème : vous savez aussi ce que vous n'avez jamais trouvé derrière votre propre réussite. L'aimer jusqu'à lui épargner ce chemin exigerait d'admettre que votre propre chemin était peut-être une impasse. C'est l'aveu le plus cher.",
+    parentSoutien: "Vous ne l'aimerez pas moins s'il échoue, vous le savez. Mais lui n'en est pas sûr, parce que, devant lui, vous n'avez jamais fêté autre chose qu'une victoire. Quand il revient avec une coupe, c'est la fête à la maison ; quand il revient sans, le silence se charge. Il courra toute sa vie pour ne pas avoir à tester votre amour dans l'échec.",
+    parentChallenge: "Cet enfant est votre portrait exact : brillant, adaptable, stratégique. Vous le regardez et vous devinez déjà son avenir. Le problème : vous savez aussi ce que vous n'avez jamais trouvé derrière votre propre réussite. L'aimer jusqu'à lui épargner ce chemin exigerait d'admettre que votre propre chemin était peut-être une impasse. C'est l'aveu le plus cher.",
   },
   "3-4": {
     pointsForts: "Sa créativité vous fascine. Vous savez la mettre en valeur sans la dénaturer.",
@@ -1407,13 +1407,13 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Vous bougez vite, lui réfléchit lentement. Vos demandes d'action immédiate le bloquent.",
     conseil: "Laissez-lui le temps d'analyser avant d'agir. Et acceptez qu'il ne soit pas démonstratif : son amour passe par l'attention, pas par l'expression.",
     parentSoutien: "Quand il lit depuis deux heures un truc sur les oiseaux migrateurs et que vous lui dites « c'est pas ce qui est noté, concentre-toi », vous ne le ramenez pas au travail, vous lui apprenez que la connaissance n'a de valeur que si elle est validée par un système. Il deviendra peut-être un bon élève. Et un adulte qui a perdu sa curiosité.",
-    parentChallenge: "Son indifférence à votre regard vous blesse secrètement. Vous avez bâti votre identité sur l'admiration reçue, lui refuse le jeu : il pense seul, il s'intéresse seul, il ne vous demande pas de valider. Ce que vous appelez sa « distance » est en réalité sa souveraineté, et elle vous confronte à tout ce que vous avez cédé pour être aimé·e des autres.",
+    parentChallenge: "Son indifférence à votre regard vous blesse secrètement. Vous avez bâti votre identité sur l'admiration reçue, lui refuse le jeu : il pense seul, il s'intéresse seul, il ne vous demande pas de valider. Ce que vous appelez sa « distance » est en réalité sa souveraineté, et elle vous confronte à tout ce que vous avez cédé pour que les autres vous aiment.",
   },
   "3-6": {
     pointsForts: "Votre énergie et votre confiance en l'avenir le rassurent. Vous lui montrez qu'on peut avancer malgré les doutes.",
     vigilances: "Vous foncez, lui anticipe les risques. Si vous écrasez ses craintes, il les enfouit et l'anxiété explose ailleurs.",
     conseil: "Prenez ses inquiétudes au sérieux avant de les dépasser. Sa prudence n'est pas un frein, c'est une intelligence.",
-    parentSoutien: "Quand il dit « et si je n'y arrive pas ? » et que vous répondez en mode coach « mais si, vas-y ! », votre intention est juste ; votre effet, dévastateur. Il sent que vous ne prenez pas sa peur au sérieux, que vous êtes déjà passé·e à la phase « mobilisation ». Il apprendra à simuler la confiance pour vous rassurer, tout en portant son doute seul. Sa peur ne disparaîtra pas, elle deviendra juste invisible.",
+    parentSoutien: "Quand il dit « et si je n'y arrive pas ? » et que vous répondez en mode coach « mais si, vas-y ! », votre intention est juste ; votre effet, dévastateur. Il sent que vous ne prenez pas sa peur au sérieux, que vous en êtes déjà à la phase « mobilisation ». Il apprendra à simuler la confiance pour vous rassurer, tout en portant son doute seul. Sa peur ne disparaîtra pas, elle deviendra juste invisible.",
     parentChallenge: "Sa prudence vous exaspère : pourquoi ne fonce-t-il pas ? Mais cette prudence est précisément ce que votre jeunesse a écrasé en vous. Vous avez foncé, oui, et vous avez construit. Mais vous avez aussi perdu la permission de dire « je ne sais pas ». Lui l'habite naturellement, et ça réveille en vous une nostalgie que vous ne savez pas nommer.",
   },
   "3-7": {
@@ -1428,7 +1428,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Deux personnalités fortes peuvent rivaliser. Si vous gagnez toujours, il se braque ; si vous cédez toujours, il vous méprise.",
     conseil: "Soyez ferme sans être autoritaire. Reconnaissez sa force comme un atout, pas comme un problème.",
     parentSoutien: "Avec un 8 enfant, votre autorité de statut ne sert à rien : il ne respecte que l'autorité incarnée. Il refuse votre façon de faire, frontalement, vous haussez le niveau, vous mobilisez votre rôle de parent : il s'en moque. Chaque fois que vous tentez de le faire plier par position, vous perdez son respect. Et chez lui, le respect perdu est très dur à reconstruire.",
-    parentChallenge: "Cet enfant ne peut pas être géré, et ça vous enrage parce que vous gérez tout, partout, toujours. Sa pure volonté vous rappelle que l'image et la stratégie ne fonctionnent que sur ceux qui les respectent. Lui non. Vous êtes obligé·e de revenir à ce que vous avez laissé derrière vous à 10 ans : la vérité brute, le mot qui tient, l'engagement sans paillettes. C'est brutal.",
+    parentChallenge: "Cet enfant ne peut pas être géré, et ça vous enrage parce que vous gérez tout, partout, toujours. Sa pure volonté vous rappelle que l'image et la stratégie ne fonctionnent que sur ceux qui les respectent. Lui non. Il vous oblige à revenir à ce que vous avez laissé derrière vous à 10 ans : la vérité brute, le mot qui tient, l'engagement sans paillettes. C'est brutal.",
   },
   "3-9": {
     pointsForts: "Votre dynamisme le sort doucement de sa torpeur. Sa sérénité vous rappelle de ralentir.",
@@ -1465,7 +1465,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Risque de cocon mélancolique. Deux 4 ensemble peuvent s'enfermer dans l'intensité et perdre le contact avec le réel.",
     conseil: "Cultivez la légèreté, le rire, le quotidien banal. Il a besoin de stabilité émotionnelle, pas d'un miroir d'intensité.",
     parentSoutien: "Pour ce petit 4, votre mélancolie partagée n'est pas une intimité, c'est un nid dont il ne sortira pas. Vous êtes tous deux dans la même ambiance grise un dimanche, vous vous comprenez sans parler ; vous trouvez ça beau. Il apprend, de vous, que la tristesse partagée est plus intime que la joie partagée. Il cherchera toute sa vie des partenaires qui partagent la nuit.",
-    parentChallenge: "Cet enfant est votre miroir, et il vous charme autant qu'il vous effraie. Vous reconnaissez chaque oscillation, chaque phase sombre. Vous voulez le sauver de ce qui vous a abîmé·e, et en même temps vous adorez cette intimité commune. Le libérer exige de choisir : entretenir votre lien privilégié dans la douleur, ou l'aider à en sortir au prix de moins de communion. La seconde voie est plus solitaire pour vous.",
+    parentChallenge: "Cet enfant est votre miroir, et il vous charme autant qu'il vous effraie. Vous reconnaissez chaque oscillation, chaque phase sombre. Vous voulez le sauver de ce qui vous a fait du mal, et en même temps vous adorez cette intimité commune. Le libérer exige de choisir : entretenir votre lien privilégié dans la douleur, ou l'aider à en sortir au prix de moins de communion. La seconde voie est plus solitaire pour vous.",
   },
   "4-5": {
     pointsForts: "Vous respectez son besoin d'espace et de profondeur. Relation riche, faite de moments choisis.",
@@ -1478,7 +1478,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous accueillez ses peurs avec empathie. Il se sent vraiment compris dans ses inquiétudes.",
     vigilances: "Votre intensité émotionnelle nourrit son anxiété. S'il sent que rien n'est stable, il panique.",
     conseil: "Stabilisez vos humeurs et tenez vos engagements. La prévisibilité est plus précieuse que la profondeur pour cet enfant.",
-    parentSoutien: "Votre authenticité émotionnelle est, pour un 6, une catastrophe invisible. Vous traversez une tempête intérieure et vous le lui montrez (visage défait, soupir profond). Vous croyez être transparent·e. Lui, hyper-vigilant, capte votre orage comme une menace vitale. Ses nuits se peuplent de scénarios, son anxiété explose, et vous ne comprendrez jamais d'où elle vient.",
+    parentSoutien: "Votre authenticité émotionnelle est, pour un 6, une catastrophe invisible. Vous traversez une tempête intérieure et vous le lui montrez (visage défait, soupir profond). Vous croyez faire preuve de transparence. Lui, hyper-vigilant, capte votre orage comme une menace vitale. Ses nuits se peuplent de scénarios, son anxiété explose, et vous ne comprendrez jamais d'où elle vient.",
     parentChallenge: "Sa peur vous semble peu noble, peu profonde. Vous préférez la mélancolie à la panique. Mais cette hiérarchie des souffrances est un privilège : vous pouvez contempler la vôtre, lui doit survivre à la sienne. Apprendre à respecter sa peur, c'est apprendre que toutes les émotions ne sont pas des matières esthétiques. Certaines demandent juste à être apaisées, pas magnifiées.",
   },
   "4-7": {
@@ -1515,7 +1515,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous lui offrez l'espace de penser et d'être seul, ce qu'il sait apprécier mais peu d'enfants reçoivent.",
     vigilances: "Il a besoin de chaleur affective explicite. Votre retenue émotionnelle peut être vécue comme un rejet.",
     conseil: "Faites des câlins, dites « je t'aime » à voix haute. La distance n'est pas une option pour cet enfant.",
-    parentSoutien: "Pour cet enfant, votre économie d'énergie est une amputation de la sienne. Il vient dans votre bureau pour raconter sa journée, débordant ; vous êtes dans un problème intellectuel, vous répondez distrait·e. Il repart, moins brillant qu'en entrant. Il apprendra que son flux vital est une nuisance pour ceux qu'il aime, et il le muselera, jusqu'à ne plus savoir comment on raconte sa journée.",
+    parentSoutien: "Pour cet enfant, votre économie d'énergie est une amputation de la sienne. Il vient dans votre bureau pour raconter sa journée, débordant ; vous êtes dans un problème intellectuel, vous répondez d'un air distrait. Il repart, moins brillant qu'en entrant. Il apprendra que son flux vital est une nuisance pour ceux qu'il aime, et il le muselera, jusqu'à ne plus savoir comment on raconte sa journée.",
     parentChallenge: "Son besoin constant de contact vous fatigue profondément. Vous le vivez comme un prélèvement, alors qu'il s'agit d'un élan. Ce qu'il vous demande (être là, juste là) est ce qui vous coûte le plus cher. Pas parce que vous ne l'aimez pas, mais parce que chaque contact est une dépense que votre économie intérieure ne peut pas se permettre. Ce n'est pas lui le problème : c'est votre stock.",
   },
   "5-3": {
@@ -1557,14 +1557,14 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Votre calme apaise sa puissance. Vous ne vous laissez pas impressionner par sa force.",
     vigilances: "Il teste vos limites avec vigueur. Si vous vous retirez face à lui, il prend tout l'espace et perd ses repères.",
     conseil: "Tenez vos positions calmement. Et engagez-vous corporellement avec lui : bagarres pour rire, sport, action concrète.",
-    parentSoutien: "Pour cet enfant, expliquer c'est faiblir. Quand il conteste une règle, vous argumentez calmement. Vous croyez tenir bon, il entend que vous n'êtes pas sûr·e. Chaque démonstration est une porte qu'il pousse un peu plus. Il ne vous respectera pas pour vos bonnes raisons, mais pour votre capacité à dire non sans en donner. Votre autorité n'est pas dans votre tête : elle est dans votre corps qui ne bouge pas.",
-    parentChallenge: "Il vient vous chercher exactement là où vous vous êtes retiré·e : dans le corps, dans la confrontation directe, dans la puissance non discutée. Chaque négociation est un signal : il ne cherche pas à gagner, il cherche un mur. Tant que vous resterez dans la tête, il continuera à frapper. Le jour où vous tiendrez debout sans argumenter, vous verrez : il se posera. C'est lui qui vous apprend à habiter votre autorité.",
+    parentSoutien: "Pour cet enfant, expliquer c'est faiblir. Quand il conteste une règle, vous argumentez calmement. Vous croyez tenir bon, il entend que vous doutez. Chaque démonstration est une porte qu'il pousse un peu plus. Il ne vous respectera pas pour vos bonnes raisons, mais pour votre capacité à dire non sans en donner. Votre autorité n'est pas dans votre tête : elle est dans votre corps qui ne bouge pas.",
+    parentChallenge: "Il vient vous chercher exactement là où vous n'êtes plus : dans le corps, dans la confrontation directe, dans la puissance non discutée. Chaque négociation est un signal : il ne cherche pas à gagner, il cherche un mur. Tant que vous resterez dans la tête, il continuera à frapper. Le jour où vous tiendrez debout sans argumenter, vous verrez : il se posera. C'est lui qui vous apprend à habiter votre autorité.",
   },
   "5-9": {
     pointsForts: "Deux profils paisibles qui apprécient le calme. Vous ne vous bousculez pas mutuellement.",
     vigilances: "Risque de vie parallèle dans le silence. Personne n'initie, personne ne demande, personne ne se rencontre vraiment.",
     conseil: "Forcez le contact régulier : un dîner, une promenade, une activité commune. Sans cela, vous vous éloignez doucement.",
-    parentSoutien: "Pour cet enfant, votre absence active est une confirmation que sa présence n'intéresse pas. Vous êtes soulagé·e d'avoir un enfant calme qui ne vous prélève pas d'énergie, mais cet enfant vous ressemble par défaut, pas par choix. Il s'effacera tout seul, sans drame. Vous ne remarquerez rien avant très tard.",
+    parentSoutien: "Pour cet enfant, votre absence active est une confirmation que sa présence n'intéresse pas. Avoir un enfant calme qui ne vous prélève pas d'énergie vous soulage, mais cet enfant vous ressemble par défaut, pas par choix. Il s'effacera tout seul, sans drame. Vous ne remarquerez rien avant très tard.",
     parentChallenge: "Son effacement tranquille vous arrange. Pas de conflit, pas d'exigence, pas de demande. C'est précisément le piège. Cet enfant vous montre ce que devient un 5 qui n'a jamais été tiré de son retrait : pas un sage, juste un absent. Son salut dépend de ce que vous n'aimez pas faire : déranger, interpeller, exiger sa présence. Votre amour passera par l'inconfort que vous fuyez.",
   },
 
@@ -1573,7 +1573,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous lui apportez de la sécurité par votre fiabilité. Il s'épanouit dans votre cadre clair et constant.",
     vigilances: "Votre anxiété alimente son perfectionnisme. Il s'épuise à essayer d'éviter les catastrophes que vous redoutez.",
     conseil: "Travaillez VOTRE anxiété pour ne pas la lui transmettre. Et faites-lui confiance pour décider seul, à sa mesure.",
-    parentSoutien: "Pour ce petit 1 anxieux, votre alliance dans la prudence n'est pas un cadeau, c'est une prison à deux. Vous, anxieux·se, lui aussi : vous renforcez son cadre avec encore plus de règles « pour son bien ». Deux anxiétés se nourrissent, et il comprend que le monde est dangereux et qu'il faut se surveiller en permanence. Vous reproduisez en lui exactement ce que votre enfance a fait de vous.",
+    parentSoutien: "Pour ce petit 1 anxieux, votre alliance dans la prudence n'est pas un cadeau, c'est une prison à deux. Vous vivez dans l'anxiété, lui aussi : vous renforcez son cadre avec encore plus de règles « pour son bien ». Deux anxiétés se nourrissent, et il comprend que le monde est dangereux et qu'il faut se surveiller en permanence. Vous reproduisez en lui exactement ce que votre enfance a fait de vous.",
     parentChallenge: "Son autocritique vous fait écho : vous reconnaissez l'anxiété morale, ce « et si j'avais mal fait ? ». Mais en voulant le rassurer, vous validez sa peur au lieu de la contester. Ce qu'il lui faut, c'est quelqu'un qui ose dire « c'est pas grave » sans inquiétude. Pour le faire pour lui, il vous faudrait d'abord vous le dire à vous.",
   },
   "6-2": {
@@ -1588,7 +1588,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Il fuit votre anxiété en surinvestissant la réussite. Plus vous vous inquiétez, plus il performe pour vous rassurer.",
     conseil: "Détendez-vous visiblement quand il est avec vous. Aimez-le sans condition de réussite, c'est ce qui le libère.",
     parentSoutien: "Quand il rentre avec un projet ambitieux et que votre premier réflexe est d'énumérer les risques, vous croyez le protéger. Il reçoit que vous ne lui faites pas confiance. Il apprendra à ne plus partager ses élans avant d'avoir sécurisé lui-même le terrain. Ou à les réaliser en cachette, avec cette petite honte d'avoir osé.",
-    parentChallenge: "Cet enfant fonce là où vous hésitez, et ça vous fait peur, mais ça vous fascine aussi. Vous reconnaissez en lui ce que vous auriez voulu être, ce que l'anxiété vous a empêché·e de devenir. Le laisser grandir implique d'accepter qu'il soit ce que vous n'avez pas osé. C'est l'une des libérations les plus fortes et les plus jalouses qu'un parent puisse vivre.",
+    parentChallenge: "Cet enfant fonce là où vous hésitez, et ça vous fait peur, mais ça vous fascine aussi. Vous reconnaissez en lui ce que vous auriez voulu être, ce que l'anxiété vous a interdit de devenir. Le laisser grandir implique d'accepter qu'il soit ce que vous n'avez pas osé. C'est l'une des libérations les plus fortes et les plus jalouses qu'un parent puisse vivre.",
   },
   "6-4": {
     pointsForts: "Vous accueillez ses émotions intenses avec sérieux. Vous ne les minimisez pas et il vous en est reconnaissant.",
@@ -1609,14 +1609,14 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Vos inquiétudes s'amplifient mutuellement. Vous pouvez créer une bulle de peur où le monde extérieur paraît dangereux.",
     conseil: "Cultivez la confiance en l'avenir. Modélisez le courage face à l'incertitude : il l'apprend en vous regardant.",
     parentSoutien: "Vous pensez créer de la complicité par la vigilance partagée. Vous construisez un écosystème de peur permanente. Vous êtes deux scanners qui s'activent mutuellement. Chaque « et si » que vous validez chez lui devient un « et si » de plus qu'il portera à vie. Votre alliance dans l'inquiétude est un poison doux.",
-    parentChallenge: "Cet enfant est votre miroir anxieux, et le regarder vous met face à ce que vous ne pouvez plus nier : votre peur ne vous a pas rendu·e plus sûr·e, elle vous a rendu·e épuisé·e. Sa guérison passe par la vôtre : pas par la vigilance partagée, mais par une confiance que vous n'avez jamais incarnée. Lui apprendre la paix exige que vous la trouviez vous-même, après toutes ces années.",
+    parentChallenge: "Cet enfant est votre miroir anxieux, et le regarder vous met face à ce que vous ne pouvez plus nier : votre peur ne vous a pas apporté plus de sécurité, elle vous a coûté toutes vos forces. Sa guérison passe par la vôtre : pas par la vigilance partagée, mais par une confiance que vous n'avez jamais incarnée. Lui apprendre la paix exige que vous la trouviez vous-même, après toutes ces années.",
   },
   "6-7": {
     pointsForts: "Sa joie de vivre vous rassure : la vie n'est pas que dangers. Vous lui offrez la solidité, il vous offre la légèreté.",
     vigilances: "Vous voulez le protéger, lui veut explorer. Vos « attention » répétés peuvent éteindre son enthousiasme naturel.",
     conseil: "Laissez-le prendre des risques mesurés. Sa confiance dans la vie est un cadeau : ne la lui volez pas par excès de protection.",
     parentSoutien: "Vos « fais attention » répétés ne sont pas de l'amour vigilant, c'est une dose quotidienne de doute injectée dans son moteur. Il prend un risque, vous lâchez la phrase ; vous la répétez dix fois par jour. Il commencera à hésiter là où il n'hésitait pas. À entendre votre voix au moment de décider. À associer aventure et peur parentale.",
-    parentChallenge: "Son optimisme naturel vous heurte presque physiquement. Comment peut-il ne pas voir les dangers ? Vous l'enviez en secret, et cette envie devient parfois colère. Cet enfant incarne ce que votre vigilance vous a enlevé : la confiance de base que le monde ne va pas s'effondrer. L'admettre, c'est reconnaître que votre peur ne vous a pas protégé·e, elle vous a juste amputé·e.",
+    parentChallenge: "Son optimisme naturel vous heurte presque physiquement. Comment peut-il ne pas voir les dangers ? Vous l'enviez en secret, et cette envie devient parfois colère. Cet enfant incarne ce que votre vigilance vous a enlevé : la confiance de base que le monde ne va pas s'effondrer. L'admettre, c'est reconnaître que votre peur n'a pas été une protection, juste une amputation.",
   },
   "6-8": {
     pointsForts: "Sa force vous rassure : il sait se défendre. Vous savez aussi voir sa vulnérabilité derrière la carapace.",
@@ -1629,7 +1629,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Sa sérénité vous apaise. Foyer doux où chacun trouve sa place sans heurts.",
     vigilances: "Vous vous évitez mutuellement les conflits, mais ils s'accumulent en silence. Et vos angoisses peuvent perturber son calme.",
     conseil: "Initiez les conversations difficiles avec douceur. Et rassurez-vous : il va bien, son calme n'est pas un signe d'inquiétude.",
-    parentSoutien: "Quand il vous dit « ça va » et que vous fermez les yeux par épuisement, son calme vous soulage : au moins un front de moins à surveiller. Mais vous savez que ce n'est pas vrai, et lui apprend que le « ça va » est un cadeau qu'il vous fait. Plus tard, vous ne saurez pas ce qu'il ressent vraiment. Et vous ne saurez pas comment vous en êtes arrivé·e là.",
+    parentSoutien: "Quand il vous dit « ça va » et que vous fermez les yeux par épuisement, son calme vous soulage : au moins un front de moins à surveiller. Mais vous savez que ce n'est pas vrai, et lui apprend que le « ça va » est un cadeau qu'il vous fait. Plus tard, vous ne saurez pas ce qu'il ressent vraiment. Et vous ne saurez pas comment vous avez pu en arriver là.",
     parentChallenge: "Son calme apparent vous rassure à court terme et vous trouble au fond. Vous sentez qu'il y a quelque chose sous la surface lisse, mais vous n'osez pas y toucher, par peur de révéler un truc que vous ne sauriez pas gérer. Cet enfant vous met devant un choix inconfortable : préserver votre paix fragile, ou aller chercher la sienne dans les profondeurs. La deuxième option demande une énergie que vous ne savez pas si vous avez.",
   },
 
@@ -1687,7 +1687,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Sa puissance vous stimule. Vous savez transformer son énergie brute en jeu et en aventure.",
     vigilances: "Il a besoin de cadres clairs. Votre flexibilité naturelle peut être perçue comme un manque de tenue.",
     conseil: "Tenez les règles essentielles fermement. Soyez flexible sur les détails, ferme sur les principes.",
-    parentSoutien: "Avec un 8 enfant, votre fuite du conflit est lue comme de la faiblesse. Il impose son point de vue, vous négociez, vous charmez, vous contournez : il perd le respect de votre autorité non parce que vous êtes mou·lle, mais parce que vous n'assumez pas votre centre. Il testera de plus en plus pour trouver un mur. Et tant qu'il n'en trouvera pas, il continuera.",
+    parentSoutien: "Avec un 8 enfant, votre fuite du conflit est lue comme de la faiblesse. Il impose son point de vue, vous négociez, vous charmez, vous contournez : il perd le respect de votre autorité non parce que vous manquez de fermeté, mais parce que vous n'assumez pas votre centre. Il testera de plus en plus pour trouver un mur. Et tant qu'il n'en trouvera pas, il continuera.",
     parentChallenge: "Sa puissance frontale vous dérange : vous qui préférez glisser, il veut confronter. Mais lui vous offre ce que votre fluidité a perdu : l'engagement sans porte de sortie. Apprendre à tenir face à lui, c'est apprendre à exister sans l'option de la fuite. C'est l'un des muscles que votre gourmandise a laissé atrophier, et lui vous force à le réveiller.",
   },
   "7-9": {
@@ -1724,7 +1724,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous le protégez dans ses tempêtes émotionnelles. Il sait qu'avec vous, il peut tout ressentir sans danger.",
     vigilances: "Votre force peut sembler insensible à sa fragilité. Vos « arrête de pleurer » écrasent ce qu'il vit.",
     conseil: "Soyez présent en silence pendant ses émotions. La force ne s'oppose pas à la tendresse, elle peut la contenir.",
-    parentSoutien: "Pour cet enfant, votre « allez, redresse-toi, c'est rien » est un message clair : sa sensibilité est un problème à vos yeux. Vous vous êtes construit·e en décidant très jeune que pleurer rendait vulnérable aux coups. Mais lui n'a pas besoin de cette armure. À 10 ans il apprendra à cacher ce qu'il a de plus précieux. À 20 il ne saura plus où est sa sensibilité.",
+    parentSoutien: "Pour cet enfant, votre « allez, redresse-toi, c'est rien » est un message clair : sa sensibilité est un problème à vos yeux. Vous avez construit votre armure en décidant très jeune que pleurer rendait vulnérable aux coups. Mais lui n'a pas besoin de cette armure. À 10 ans il apprendra à cacher ce qu'il a de plus précieux. À 20 il ne saura plus où est sa sensibilité.",
     parentChallenge: "Vous avez choisi très tôt que la fragilité était dangereuse. Ce choix a été nécessaire pour vous, sans doute. Mais cet enfant, lui, vous demande la permission de rester tendre. La lui refuser, c'est lui transmettre une blessure que vous n'aviez pas choisi d'hériter. La lui accorder demande de recroiser quelque chose en vous, enterré vers 8 ans.",
   },
   "8-5": {
@@ -1775,7 +1775,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Foyer doux et harmonieux. Vous accueillez sa générosité avec gratitude et calme.",
     vigilances: "Vous évitez tous les deux les conflits. Il apprend à étouffer ses besoins pour préserver l'harmonie.",
     conseil: "Modélisez le « non » bienveillant. Et invitez-le à exprimer ses désaccords sans peur de vous décevoir.",
-    parentSoutien: "Pour cet enfant, votre fusion silencieuse n'est pas un échange, c'est une absorption. Il vient à vous avec tout son amour, vous recevez en silence, fondu·e avec lui. Il a besoin de vous voir lui rendre quelque chose d'actif : un regard, un mot précis, une reconnaissance. Votre douceur passive le met dans le doute : est-il aimé, ou juste absorbé ? Il cherchera la différence sa vie durant.",
+    parentSoutien: "Pour cet enfant, votre fusion silencieuse n'est pas un échange, c'est une absorption. Il vient à vous avec tout son amour, vous recevez en silence, vous vous fondez en lui. Il a besoin de vous voir lui rendre quelque chose d'actif : un regard, un mot précis, une reconnaissance. Votre douceur passive le met dans le doute : est-il aimé, ou juste absorbé ? Il cherchera la différence sa vie durant.",
     parentChallenge: "Cet enfant vous aime intensément, et cette intensité vous attire à l'effacement plutôt qu'à la présence. Vous vous laissez couler dans son amour au lieu d'en être un interlocuteur. Il vous demande de vous lever face à lui, pas de fusionner. Votre Paresse confond cette demande avec une pression agressive. Ce n'est pas agressif, c'est une invitation à exister.",
   },
   "9-3": {
@@ -1789,7 +1789,7 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     pointsForts: "Vous accueillez ses émotions sans les juger ni les surcharger. Il se sent profondément accepté.",
     vigilances: "Votre passivité peut le laisser seul dans ses tempêtes. Il a besoin que vous engagiez le contact.",
     conseil: "Allez vers lui activement quand il se renferme. Posez des questions, restez présent : votre silence l'isole.",
-    parentSoutien: "Pour cet enfant en tempête, votre présence dissoute n'est pas un soutien, c'est un parent qui coule avec lui. Vous l'accueillez en silence, présent·e mais absorbé·e dans son état ; vous croyez être à ses côtés. Il a besoin d'une présence qui reste soi pendant sa tempête, pas d'un parent qui se laisse emporter. Votre empathie passive devient un risque pour lui.",
+    parentSoutien: "Pour cet enfant en tempête, votre présence dissoute n'est pas un soutien, c'est un parent qui coule avec lui. Vous l'accueillez en silence, vous êtes là, mais son état vous absorbe ; vous croyez être à ses côtés. Il a besoin d'une présence qui reste soi pendant sa tempête, pas d'un parent qui se laisse emporter. Votre empathie passive devient un risque pour lui.",
     parentChallenge: "Sa profondeur émotionnelle vous fascine et vous aspire. Vous vous y noyez avec plaisir : c'est reposant d'être dans l'émotion d'un autre plutôt que dans la sienne. Mais cet enfant demande exactement ce que votre Paresse refuse : rester centré sur soi même dans l'empathie. Votre présence doit être une présence distincte. Pas une présence diluée.",
   },
   "9-5": {
@@ -1804,13 +1804,13 @@ export const DUO_PARENT_VIEW: Record<string, PerspectiveView> = {
     vigilances: "Il a besoin de réponses claires à ses inquiétudes. Vos « ça va aller » sans engagement le laissent seul.",
     conseil: "Engagez-vous concrètement face à ses peurs : « voilà ce qu'on va faire ensemble ». La présence active rassure.",
     parentSoutien: "Pour ce petit 6, votre « on verra, pas besoin de t'inquiéter » n'est pas un apaisement, c'est l'absence de l'appui qu'il vous demande. Il est anxieux, il veut savoir, il quête des repères ; votre fluidité rassurante est, pour lui, un vide angoissant. Il construira seul ses scénarios de sécurité. Beaucoup plus rigides que vous n'auriez imaginé.",
-    parentChallenge: "Son anxiété active votre désintégration vers le 6 : vous devenez, en sa présence, plus méfiant·e, plus doutant·e. Cet enfant vous rappelle qu'on ne peut pas vivre dans la paix superficielle quand quelqu'un qu'on aime est dans la peur. Il vous tire hors de votre anesthésie, et votre Paresse, qui refusait d'y aller, n'a plus le choix. Vous lui devez votre réveil.",
+    parentChallenge: "Son anxiété active votre désintégration vers le 6 : en sa présence, votre méfiance grandit, et vos doutes avec elle. Cet enfant vous rappelle qu'on ne peut pas vivre dans la paix superficielle quand quelqu'un qu'on aime est dans la peur. Il vous tire hors de votre anesthésie, et votre Paresse, qui refusait d'y aller, n'a plus le choix. Vous lui devez votre réveil.",
   },
   "9-7": {
     pointsForts: "Sa joie vous anime, votre calme l'ancre. Belle complémentarité entre énergie et sérénité.",
     vigilances: "Son rythme rapide vous épuise. Vous risquez de vous absenter mentalement pour vous protéger.",
     conseil: "Restez engagé même quand vous voulez vous retirer. Il a besoin de votre présence active, pas seulement physique.",
-    parentSoutien: "Pour cet enfant, votre détachement tranquille n'est pas du respect pour sa liberté, c'est un désengagement. Il déborde d'énergie, d'idées, de projets ; vous suivez à votre rythme, posé·e. Il redoublera d'énergie pour vous atteindre, ou renoncera à vous chercher. Votre neutralité bienveillante est, pour lui, une forme d'abandon.",
+    parentSoutien: "Pour cet enfant, votre détachement tranquille n'est pas du respect pour sa liberté, c'est un désengagement. Il déborde d'énergie, d'idées, de projets ; vous suivez à votre rythme, posément. Il redoublera d'énergie pour vous atteindre, ou renoncera à vous chercher. Votre neutralité bienveillante est, pour lui, une forme d'abandon.",
     parentChallenge: "Cet enfant porte le feu que votre Paresse a éteint en vous. Sa vitalité débordante est précisément ce que vous avez abandonné pour avoir la paix. Son intensité vous fatigue, mais elle est aussi votre seule chance d'échapper à votre anesthésie. Votre flèche d'intégration vers le 3 passe par lui. Le suivre, c'est vous réveiller. Le laisser tomber, c'est mourir un peu plus chaque jour.",
   },
   "9-8": {
