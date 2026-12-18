@@ -1,135 +1,64 @@
-import { View, type ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
-import { HomeIcon, QuizIcon, ProfilesIcon, GameIcon, DuoIcon } from '../../components/TabIcons';
-import { colors, fonts } from '../../constants/theme';
+import type { ImageSourcePropType } from 'react-native';
+import { NativeTabs, type NativeTabsTriggerIconProps } from 'expo-router/native-tabs';
+import { colors } from '../../constants/theme';
 import { useT } from '../../i18n';
 import { useLevel, isUnlocked, type Feature } from '../../constants/levels';
 import { lockedA11y } from '../../components/LockedFeature';
 
-// Wraps a tab icon so the active tab gets a horizontal orange accent bar
-// flush with the TOP edge of the tab bar (not floating above the icon).
-// Pairs with the orange tint color below to make active vs inactive
-// instantly readable on the dark nav background.
-function TabIcon({
-  Icon,
-  color,
-  size,
-  focused,
-}: {
-  Icon: React.ComponentType<{ color: ColorValue; size: number }>;
-  color: ColorValue;
-  size: number;
-  focused: boolean;
-}) {
-  return (
-    <View
-      style={{
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: size + 12,
-        width: '100%',
-      }}
-    >
-      {/* Accent bar flush with the top of the tab bar.
-          Relies on tabBarStyle.paddingTop === 0 so `top: 0` truly hits the edge. */}
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          height: 3,
-          width: 40,
-          borderBottomLeftRadius: 2,
-          borderBottomRightRadius: 2,
-          backgroundColor: focused ? colors.accent : 'transparent',
-        }}
-      />
-      <Icon color={color} size={size} />
-    </View>
-  );
+// Apple's own tab bar: Liquid Glass on iOS 26 and later, the classic bar
+// before. It floats over the content, so the screens under it scroll with
+// components/TabScrollView, which leaves room for it at the end.
+interface Tab {
+  name: string;
+  label: string;                // i18n key
+  icon: NativeTabsTriggerIconProps;
+  /** Opens at a level; until then, its greyed icon. */
+  locked?: { feature: Feature; icon: ImageSourcePropType };
 }
 
-const LABEL_STYLE = { fontSize: 11, fontFamily: fonts.sans };
+// Ordered by level, left to right.
+const TABS: Tab[] = [
+  { name: 'index', label: 'tabs.home', icon: { sf: { default: 'house', selected: 'house.fill' }, md: 'home' } },
+  { name: 'quiz', label: 'tabs.quiz', icon: { sf: { default: 'clock', selected: 'clock.fill' }, md: 'schedule' } },
+  { name: 'profiles', label: 'tabs.profiles', icon: { sf: { default: 'person.2', selected: 'person.2.fill' }, md: 'group' }, locked: { feature: 'profiles', icon: require('../../assets/tabs/profiles-locked.png') } },
+  { name: 'duo', label: 'tabs.duo', icon: { sf: { default: 'circlebadge.2', selected: 'circlebadge.2.fill' }, md: 'join' }, locked: { feature: 'duo', icon: require('../../assets/tabs/duo-locked.png') } },
+  { name: 'celebrities', label: 'tabs.celebrities', icon: { sf: { default: 'trophy', selected: 'trophy.fill' }, md: 'trophy' }, locked: { feature: 'game', icon: require('../../assets/tabs/game-locked.png') } },
+];
 
 export default function TabLayout() {
   const { t } = useT();
-  // Levels: a part that is not open yet keeps its tab, greyed out; it opens
-  // on a screen that says which test opens it (components/LockedFeature).
-  // Tabs are ordered by level, left to right.
   const level = useLevel();
-  // (Tint colours apply to the whole bar, so a locked tab is greyed through
-  // its own label style and icon colour.)
-  const greyedUnless = (feature: Feature, title: string) => (isUnlocked(feature, level) ? {} : {
-    tabBarLabelStyle: [LABEL_STYLE, { color: colors.textDim }],
-    tabBarAccessibilityLabel: lockedA11y(t, title, feature),
-  });
-  const iconColor = (feature: Feature, color: ColorValue) => (isUnlocked(feature, level) ? color : colors.textDim);
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        // Readable on the dark bar: active 6.2:1, inactive 5.5:1 (WCAG AA).
-        tabBarActiveTintColor: colors.accentLight,
-        tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: {
-          backgroundColor: colors.bgNav,
-          borderTopColor: colors.tealLine,
-          borderTopWidth: 0.5,
-          height: 72,
-          paddingBottom: 12,
-          // paddingTop: 0 so the accent bar can sit flush with the top edge.
-          paddingTop: 0,
-        },
-        tabBarLabelStyle: LABEL_STYLE,
-      }}
+    <NativeTabs
+      tintColor={colors.accentLight}
+      // No iconColor / labelStyle: iOS 26 gives unselected tabs its own tint.
+      // Before iOS 26 only: the classic bar, never see-through.
+      backgroundColor={colors.bgNav}
+      disableTransparentOnScrollEdge
+      // The app is dark whatever the phone's setting: so is the glass.
+      unstable_nativeProps={{ colorScheme: 'dark' }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('tabs.home'),
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon Icon={HomeIcon} color={color} size={size} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="quiz"
-        options={{
-          title: t('tabs.quiz'),
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon Icon={QuizIcon} color={color} size={size} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profiles"
-        options={{
-          ...greyedUnless('profiles', t('tabs.profiles')),
-          title: t('tabs.profiles'),
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon Icon={ProfilesIcon} color={iconColor('profiles', color)} size={size} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="duo"
-        options={{
-          ...greyedUnless('duo', t('tabs.duo')),
-          title: t('tabs.duo'),
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon Icon={DuoIcon} color={iconColor('duo', color)} size={size} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="celebrities"
-        options={{
-          ...greyedUnless('game', t('tabs.celebrities')),
-          title: t('tabs.celebrities'),
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon Icon={GameIcon} color={iconColor('game', color)} size={size} focused={focused} />
-          ),
-        }}
-      />
-    </Tabs>
+      {TABS.map(({ name, label, icon, locked }) => {
+        // A part that is not open yet keeps its tab, greyed out; it opens on
+        // a screen that says which test opens it (components/LockedFeature).
+        // The glass gives every unselected tab its own tint and ignores ours:
+        // only an image drawn in its original colours stays grey.
+        const closed = locked && !isUnlocked(locked.feature, level) ? locked : undefined;
+        return (
+          <NativeTabs.Trigger
+            key={name}
+            name={name}
+            // The screens handle their own insets (see TabScrollView).
+            disableAutomaticContentInsets
+            accessibilityLabel={closed && lockedA11y(t, t(label), closed.feature)}
+          >
+            {closed
+              ? <NativeTabs.Trigger.Icon src={closed.icon} renderingMode="original" />
+              : <NativeTabs.Trigger.Icon {...icon} />}
+            <NativeTabs.Trigger.Label>{t(label)}</NativeTabs.Trigger.Label>
+          </NativeTabs.Trigger>
+        );
+      })}
+    </NativeTabs>
   );
 }

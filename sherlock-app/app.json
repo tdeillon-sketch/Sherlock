@@ -3,7 +3,7 @@
     "name": "5herlock",
     "slug": "sherlock-app",
     "scheme": "sherlock-app",
-    "version": "5.0.0",
+    "version": "5.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -51,7 +51,15 @@
       ],
       "expo-web-browser",
       "expo-apple-authentication",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "fr",
+            "en"
+          ]
+        }
+      ],
       "expo-sharing",
       "expo-status-bar"
     ],
@@ -61,6 +69,18 @@
         "projectId": "81301fe0-73ad-4093-89ca-49b9d028bdfe"
       }
     },
-    "owner": "thdei74"
+    "owner": "thdei74",
+    "locales": {
+      "fr": {
+        "ios": {
+          "NSPhotoLibraryAddUsageDescription": "5herlock enregistre l'image de votre résultat dans vos photos lorsque vous le demandez."
+        }
+      },
+      "en": {
+        "ios": {
+          "NSPhotoLibraryAddUsageDescription": "5herlock saves the image of your result to your photos when you ask it to."
+        }
+      }
+    }
   }
 }

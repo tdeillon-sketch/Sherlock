@@ -4,37 +4,23 @@ import { router, useFocusEffect } from 'expo-router';
 import { withLevelGate } from '../components/LockedFeature';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import { auth, loadFamily, type Family, type FamilyMember } from '../constants/firebase';
-import { getDuoPair, DUO_PARENT_VIEW, DUO_PEERS_VIEW, type PerspectiveView } from '../constants/duo';
-import { DUO_DATA_EN } from '../i18n/duo_en';
-import { DUO_PARENT_VIEW_EN, DUO_PEERS_VIEW_EN } from '../i18n/duo_views_en';
+import { openDuo } from '../constants/duoIntent';
+import { centerOf, type Center } from '../constants/deepen';
+import { CENTER_ORDER, familyPairs } from '../utils/duo';
 import { TYPES } from '../constants/data';
 import { useT } from '../i18n';
-import { deName } from '../utils/frenchName';
 import { requestProcheMode, openNewTest } from '../constants/quizIntent';
 import DetectiveRules from '../components/DetectiveRules';
 
 // B — "Carte de famille" : modélise le foyer comme un SYSTÈME (pas une liste).
-// Centre de gravité tête/cœur/ventre + dynamiques deux-à-deux, en réutilisant
-// le contenu Duo déjà écrit, choisi selon le lien entre les deux personnes :
-//   - un adulte et un enfant : la vue parent → enfant (DUO_PARENT_VIEW),
-//   - deux enfants : la vue fratrie (DUO_PEERS_VIEW),
-//   - deux adultes : le texte générique (DUO_DATA), plus le conseil de couple
-//     quand l'un des deux est vous (présenté au conditionnel : un proche
-//     adulte n'est pas forcément un·e conjoint·e). 100 % in-app.
-type Center = 'gut' | 'heart' | 'head';
-const CENTER_OF: Record<number, Center> = {
-  8: 'gut', 9: 'gut', 1: 'gut',
-  2: 'heart', 3: 'heart', 4: 'heart',
-  5: 'head', 6: 'head', 7: 'head',
-};
-const CENTERS: Center[] = ['gut', 'heart', 'head'];
+// Centre de gravité tête/cœur/ventre, puis les duos : chacun ouvre l'onglet
+// Duo sur les deux personnes.
 
 // Opens at its level (constants/levels.ts); before that, what opens it.
 export default withLevelGate('familyMap', FamilyMapContent, { showBack: true });
 
 function FamilyMapContent() {
-  const { t, locale } = useT();
-  const isEn = locale === 'en';
+  const { t } = useT();
   const [family, setFamily] = useState<Family | null>(null);
   const [loaded, setLoaded] = useState(false);
   // Not loaded (offline): say so, rather than "add people" to a family that
@@ -63,32 +49,15 @@ function FamilyMapContent() {
   const nameOf = (m: FamilyMember) => (m.kind === 'self' ? t('family.me') : m.name);
   const colorOf = (typeNum: number) => TYPES[typeNum - 1]?.color ?? colors.accent;
 
-  type Rel = 'parentChild' | 'adultChild' | 'adults' | 'children';
-
-/** Relationship of a pair, with the adult (or first child) as `p`. */
-function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMember; q: FamilyMember } {
-  const ac = a.kind === 'child', bc = b.kind === 'child';
-  if (ac && bc) return { rel: 'children', p: a, q: b };
-  if (ac || bc) {
-    const p = ac ? b : a, q = ac ? a : b;
-    return { rel: p.kind === 'self' ? 'parentChild' : 'adultChild', p, q };
-  }
-  return { rel: 'adults', p: a, q: b };
-}
-
-// Center of gravity
+  // Center of gravity
   const byCenter: Record<Center, FamilyMember[]> = { gut: [], heart: [], head: [] };
-  members.forEach(m => { const c = CENTER_OF[m.type as number]; if (c) byCenter[c].push(m); });
+  members.forEach(m => { byCenter[centerOf(m.type as number)].push(m); });
   const maxCount = Math.max(byCenter.gut.length, byCenter.heart.length, byCenter.head.length);
-  const lone: FamilyMember[] = CENTERS
+  const lone: FamilyMember[] = CENTER_ORDER
     .filter(c => byCenter[c].length === 1 && maxCount > 1)
     .map(c => byCenter[c][0]);
 
-  // Dyads
-  const pairs: [FamilyMember, FamilyMember][] = [];
-  for (let i = 0; i < members.length; i++) {
-    for (let j = i + 1; j < members.length; j++) pairs.push([members[i], members[j]]);
-  }
+  const pairs = familyPairs(members);
 
   const header = (
     <View style={styles.topBar}>
@@ -164,7 +133,7 @@ function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMemb
         {/* Center of gravity */}
         <Text style={styles.sectionTitle}>{t('familyMap.centerTitle')}</Text>
         <View style={styles.centerCard}>
-          {CENTERS.map(c => (
+          {CENTER_ORDER.map(c => (
             <View key={c} style={styles.centerRow}>
               <Text style={styles.centerLabel}>{t(`familyMap.${c}`)}</Text>
               <View style={styles.centerMembers}>
@@ -189,60 +158,26 @@ function relationOf(a: FamilyMember, b: FamilyMember): { rel: Rel; p: FamilyMemb
         {/* Dyads */}
         <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>{t('familyMap.dynamicsTitle')}</Text>
         {pairs.map(([a, b]) => {
-          const { rel, p, q } = relationOf(a, b);
-          const tp = p.type as number, tq = q.type as number;
-          const key = `${tp}-${tq}`;
-          // Relationship view (parent → child, or two children), else generic.
-          const [viewFr, viewEn]: [PerspectiveView | undefined, PerspectiveView | undefined] =
-            rel === 'children' ? [DUO_PEERS_VIEW[key], DUO_PEERS_VIEW_EN[key]]
-            : rel === 'adults' ? [undefined, undefined]
-            : [DUO_PARENT_VIEW[key], DUO_PARENT_VIEW_EN[key]];
-          const base = getDuoPair(tp, tq);
-          const baseEn = DUO_DATA_EN[key];
-          const pick = (k: 'pointsForts' | 'vigilances' | 'conseil') =>
-            (isEn && viewEn?.[k]) || viewFr?.[k] || (isEn && baseEn?.[k]) || base?.[k] || '';
-          const strength = pick('pointsForts');
-          const friction = pick('vigilances');
-          const advice = pick('conseil');
-          const couple = rel === 'adults' && (p.kind === 'self' || q.kind === 'self')
-            ? ((isEn && baseEn?.contexte?.couple) || base?.contexte?.couple || '')
-            : '';
+          const rel = a.kind === 'child' ? 'relChildren'
+            : b.kind !== 'child' ? 'relAdults'
+              : a.kind === 'self' ? 'relParentChild' : 'relAdultChild';
+          const names = t('duo.pair', { a: a.kind === 'self' ? t('duo.you') : a.name, b: b.name });
           return (
-            <View key={`${a.id}-${b.id}`} style={styles.pairCard}>
-              <View style={styles.pairHead}>
-                <View style={[styles.dot, { backgroundColor: colorOf(tp) }]} />
-                <Text style={styles.pairNames}>{nameOf(p)} ({tp}) ↔ {nameOf(q)} ({tq})</Text>
-                <View style={[styles.dot, { backgroundColor: colorOf(tq) }]} />
+            <Pressable
+              key={`${a.id}-${b.id}`}
+              onPress={() => openDuo(a.id, b.id, true)}
+              accessibilityRole="link"
+              accessibilityLabel={`${names}. ${t(`familyMap.${rel}`)}`}
+              style={({ pressed }) => [styles.pairCard, pressed && { opacity: 0.7 }]}
+            >
+              <View style={[styles.dot, { backgroundColor: colorOf(a.type as number) }]} />
+              <View style={[styles.dot, styles.dotOver, { backgroundColor: colorOf(b.type as number) }]} />
+              <View style={styles.pairText}>
+                <Text style={styles.pairNames}>{names}</Text>
+                <Text style={styles.pairRel}>{t(`familyMap.${rel}`)}</Text>
               </View>
-              <Text style={styles.pairRel}>{t(`familyMap.rel${rel.charAt(0).toUpperCase()}${rel.slice(1)}`)}</Text>
-              {rel === 'adultChild' && (
-                <Text style={styles.pairReadAs}>{t('familyMap.readAs', { name: nameOf(p), deName: deName(nameOf(p)) })}</Text>
-              )}
-              {!!strength && (
-                <View style={styles.pairBlock}>
-                  <Text style={styles.pairLabel}>{t('familyMap.strengthLabel')}</Text>
-                  <Text style={styles.pairText}>{strength}</Text>
-                </View>
-              )}
-              {!!friction && (
-                <View style={styles.pairBlock}>
-                  <Text style={styles.pairLabel}>{t('familyMap.frictionLabel')}</Text>
-                  <Text style={styles.pairText}>{friction}</Text>
-                </View>
-              )}
-              {!!advice && (
-                <View style={styles.pairBlock}>
-                  <Text style={styles.pairLabel}>{t('familyMap.adviceLabel')}</Text>
-                  <Text style={styles.pairText}>{advice}</Text>
-                </View>
-              )}
-              {!!couple && (
-                <View style={styles.pairBlock}>
-                  <Text style={styles.pairLabel}>{t('familyMap.coupleLabel')}</Text>
-                  <Text style={styles.pairText}>{couple}</Text>
-                </View>
-              )}
-            </View>
+              <Text style={styles.pairArrow}>›</Text>
+            </Pressable>
           );
         })}
       </ScrollView>
@@ -301,21 +236,14 @@ const styles = StyleSheet.create({
   },
 
   pairCard: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 60,
     backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md, marginBottom: spacing.sm,
+    paddingVertical: 12, paddingHorizontal: spacing.md, marginBottom: spacing.sm,
   },
-  pairHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  pairNames: { flex: 1, fontFamily: fonts.serif, fontSize: 15, color: colors.text, textAlign: 'center' },
-  pairRel: {
-    fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.textMuted,
-    letterSpacing: 0.8, textTransform: 'uppercase', textAlign: 'center', marginBottom: spacing.xs,
-  },
-  pairReadAs: {
-    fontFamily: fonts.serifItalic, fontSize: 13, lineHeight: 19, color: colors.textSoft,
-    textAlign: 'center', marginBottom: spacing.xs,
-  },
-  pairBlock: { marginTop: spacing.xs },
-  pairLabel: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '700', color: colors.textMuted, marginBottom: 2 },
-  pairText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, lineHeight: 20 },
+  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.surface },
+  dotOver: { marginLeft: -7 },
+  pairText: { flex: 1, marginLeft: spacing.md },
+  pairNames: { fontFamily: fonts.serif, fontSize: 16, lineHeight: 22, color: colors.text },
+  pairRel: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted, marginTop: 1 },
+  pairArrow: { fontFamily: fonts.sans, fontSize: 24, color: colors.accentText, marginLeft: spacing.sm },
 });

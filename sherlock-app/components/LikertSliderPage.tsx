@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import React, { useRef, useState } from 'react';
-import { View, Text, StyleSheet, PanResponder } from 'react-native';
+import { View, Text, Pressable, StyleSheet, PanResponder } from 'react-native';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
 import { findStmt } from '../constants/quiz_v3';
@@ -26,9 +26,9 @@ const MAX = 5;
 const STEPS = MAX - MIN; // 10
 
 /** Une ligne = un slider pour un statement.
- *  DRAG ONLY: the value changes only when the thumb itself is grabbed and
- *  slid. Taps on the track do nothing (they used to jump the value, a very
- *  frequent mis-touch while scrolling).
+ *  Two ways to answer: slide the thumb, or tap − / + for one step. Taps on
+ *  the track itself do nothing (they used to jump the value, a very frequent
+ *  mis-touch while scrolling).
  *   - the pan handlers live on a 44×44 grab zone centred on the thumb;
  *   - a gesture is claimed only once it moves mostly HORIZONTALLY, so a
  *     vertical swipe starting anywhere (even on the thumb) scrolls the page;
@@ -81,12 +81,33 @@ function SliderRow({
 
   const ratio = (value - MIN) / STEPS;
 
+  // − and + at the ends of the bar. Hidden from screen readers: the bar is
+  // already adjustable there, with the same step.
+  const stepButton = (delta: 1 | -1) => {
+    const atEnd = value === (delta > 0 ? MAX : MIN);
+    return (
+      <Pressable
+        onPress={() => commit(valueRef.current + delta)}
+        disabled={atEnd}
+        hitSlop={{ top: 4, bottom: 4, left: delta < 0 ? 12 : 0, right: delta > 0 ? 12 : 0 }}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={({ pressed }) => [styles.step, pressed && styles.stepPressed, atEnd && styles.stepEnd]}
+      >
+        <Text style={[styles.stepText, { color: delta > 0 ? colors.success : colors.error }]}>
+          {delta > 0 ? '+' : '−'}
+        </Text>
+      </Pressable>
+    );
+  };
+
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>
 
       <View style={styles.sliderWrap}>
-        <Text style={[styles.polarity, styles.polarityLeft]}>−</Text>
+        {stepButton(-1)}
 
         <View
           style={styles.rail}
@@ -140,7 +161,7 @@ function SliderRow({
           )}
         </View>
 
-        <Text style={[styles.polarity, styles.polarityRight]}>+</Text>
+        {stepButton(1)}
       </View>
     </View>
   );
@@ -219,14 +240,15 @@ const styles = StyleSheet.create({
   sliderWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
   },
-  polarity: {
-    fontFamily: fonts.serif, fontSize: 22, fontWeight: '700',
-    width: 18, textAlign: 'center',
+  step: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.subtle06, borderWidth: 1, borderColor: colors.subtle12,
   },
-  polarityLeft: { color: colors.error },
-  polarityRight: { color: colors.success },
+  stepPressed: { backgroundColor: colors.subtle25 },
+  stepEnd: { opacity: 0.35 },
+  stepText: { fontFamily: fonts.sans, fontSize: 20, fontWeight: '700', lineHeight: 24 },
 
   // 44pt tall rail; the tick bar is inset by half the grab zone so the thumb
   // (and its 44pt zone) stays inside the rail even at -5 / +5.
@@ -259,7 +281,7 @@ const styles = StyleSheet.create({
   },
   thumb: {
     width: 26, height: 26, borderRadius: 13,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.textMuted,   // middle: no opinion
     borderWidth: 2, borderColor: colors.bg,
   },
   thumbActive: {

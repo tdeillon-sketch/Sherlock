@@ -19,6 +19,13 @@ export const AGE_LABEL_KEYS: Record<ContentAgeKey, string> = {
   '13-16': 'profile.age1317',
 };
 
+/** Short labels, for the age picker. */
+export const AGE_SHORT_KEYS: Record<ContentAgeKey, string> = {
+  '5-8': 'profile.ageShort58',
+  '8-12': 'profile.ageShort912',
+  '13-16': 'profile.ageShort1317',
+};
+
 /** Saved band ('5-8' | '9-12' | '13-17' from quizzes before 4.1, legacy
  *  'ado') → content key. Newer child quizzes save 'enfant': the saved age
  *  then gives the band (see contentKeyForAge). */

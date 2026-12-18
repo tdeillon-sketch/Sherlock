@@ -8,15 +8,17 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { colors, fonts, spacing, radius } from '../constants/theme';
 import { useT } from '../i18n';
+import { IconDisc } from './AppIcon';
+import { EnneagramEmblem } from './EnneagramCircle';
 
 export default function Onboarding({ onDone }: { onDone: () => void }) {
   const { t } = useT();
   const [step, setStep] = useState(0);
 
   const slides = [
-    { emoji: '👋', title: t('onboarding.s1Title'), body: t('onboarding.s1Body') },
-    { emoji: '🧭', title: t('onboarding.s2Title'), body: t('onboarding.s2Body') },
-    { emoji: '🕐', title: t('onboarding.s3Title'), body: t('onboarding.s3Body') },
+    { art: <IconDisc name="child" size={120} />, title: t('onboarding.s1Title'), body: t('onboarding.s1Body') },
+    { art: <EnneagramEmblem size={140} />, title: t('onboarding.s2Title'), body: t('onboarding.s2Body') },
+    { art: <IconDisc name="quiz" size={120} />, title: t('onboarding.s3Title'), body: t('onboarding.s3Body') },
   ];
   const last = step === slides.length - 1;
   const s = slides[step];
@@ -28,8 +30,8 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
       </Pressable>
 
       <View style={styles.content}>
-        <Text style={styles.emoji}>{s.emoji}</Text>
-        <Text style={styles.title}>{s.title}</Text>
+        <View style={styles.art}>{s.art}</View>
+        <Text style={styles.title} accessibilityRole="header">{s.title}</Text>
         <Text style={styles.body}>{s.body}</Text>
       </View>
 
@@ -58,7 +60,8 @@ const styles = StyleSheet.create({
   skip: { alignSelf: 'flex-end', padding: spacing.sm },
   skipText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  emoji: { fontSize: 64, marginBottom: spacing.sm },
+  // Same height on the three steps, so the titles do not jump
+  art: { height: 140, justifyContent: 'center', marginBottom: spacing.sm },
   title: {
     fontFamily: fonts.serif, fontSize: 26, lineHeight: 32,
     color: colors.text, textAlign: 'center',
@@ -74,7 +77,7 @@ const styles = StyleSheet.create({
   },
   dotActive: { backgroundColor: colors.accent, width: 22 },
   cta: {
-    backgroundColor: colors.accent, borderRadius: radius.full,
+    backgroundColor: colors.accentStrong, borderRadius: radius.full,
     paddingVertical: 16, alignItems: 'center',
   },
   ctaText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.white },

@@ -29,8 +29,10 @@ import {
   writeBatch,
   arrayUnion,
   runTransaction,
+  waitForPendingWrites,
 } from 'firebase/firestore';
 import type { RitualEntry } from './ritualJournal';
+import { readInstinct, readTriptych, type Instinct } from './deepen';
 
 // ── Admin allowlist ──
 // Only this email gets access to the admin dashboard.
@@ -455,6 +457,7 @@ export async function deleteAccount(): Promise<{ appleRevoked: boolean | null }>
   // so a deletion stopped above loses nothing (and before the account
   // goes, so none can be merged back into it at the next launch).
   await clearPendingAnonMerges(user.uid);
+  await clearPendingDeepening();
   // 1. Delete Firestore data first (best-effort — if it fails the auth
   //    user remains so we don't end up with orphaned data).
   try {
@@ -503,6 +506,9 @@ export interface QuizResult {
   wingCertainty?: number;      // 0..100 (results since the wing is always asked)
   scores: Record<number, number>;
   completedAt: string; // ISO date
+  /** Optional steps taken after the test (constants/deepen.ts) */
+  instincts?: string[];        // strongest first
+  triptych?: number[];         // [dominant, second, third]
 }
 
 /** "Second avis": someone close answered the short quiz about you. */
@@ -532,7 +538,16 @@ export interface Badge {
 // ── Firestore helpers ──
 const userDocRef = (uid: string) => doc(db, 'users', uid);
 
+/** Our own writes first: read while one is on its way (trackScreen, on every
+ *  screen), the document can come back as it was before the last transaction,
+ *  without what was just saved. Never waits more than 1.5 s (offline). */
+async function ownWritesSent(): Promise<void> {
+  await null; // the write may be started by the same screen, right after this read
+  await Promise.race([waitForPendingWrites(db).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+}
+
 export async function getUserData(uid: string): Promise<UserData | null> {
+  await ownWritesSent();
   const snap = await getDoc(userDocRef(uid));
   return snap.exists() ? (snap.data() as UserData) : null;
 }
@@ -608,6 +623,91 @@ export async function saveQuizResult(uid: string, result: QuizResult): Promise<v
     lastSeen: serverTimestamp(),
   });
 }
+
+// ── Optional steps (instinct, triptych) ──
+// Added to the result they come from, wherever it is saved: your own history
+// and / or a family profile, found by date. That result may not be on the
+// server yet (offline, slow network), so the steps are first kept on the
+// phone, then written, and tried again until they are.
+const PENDING_STEPS = 'deepen:pending';
+const PENDING_DAYS = 60;
+interface PendingSteps {
+  quizAt: string | null;       // completedAt of the quiz result
+  entryAt: string | null;      // date of the family profile entry
+  steps: { instincts?: string[]; triptych?: number[] };
+}
+// One at a time: two writers would drop each other's entries.
+let stepsQueue: Promise<unknown> = Promise.resolve();
+function queued<T>(job: () => Promise<T>): Promise<T> {
+  const run = stepsQueue.then(job, job);
+  stepsQueue = run.catch(() => {});
+  return run;
+}
+async function readPendingSteps(): Promise<PendingSteps[]> {
+  try {
+    const list = JSON.parse((await AsyncStorage.getItem(PENDING_STEPS)) ?? '[]');
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+const writePendingSteps = (list: PendingSteps[]): Promise<void> =>
+  (list.length ? AsyncStorage.setItem(PENDING_STEPS, JSON.stringify(list)) : AsyncStorage.removeItem(PENDING_STEPS));
+
+export async function saveDeepening(
+  uid: string,
+  target: { quizAt: string | null; entryAt: string | null },
+  steps: PendingSteps['steps'],
+): Promise<void> {
+  if (!target.quizAt && !target.entryAt) return;
+  await queued(async () => {
+    await writePendingSteps([...(await readPendingSteps()), { quizAt: target.quizAt, entryAt: target.entryAt, steps }]);
+  });
+  await flushDeepening(uid);
+}
+
+/** Write the steps still waiting. Safe to call at any time: an entry that is
+ *  not found (not there yet, or another account) simply keeps waiting. */
+export function flushDeepening(uid: string): Promise<void> {
+  return queued(async () => {
+    const pending = await readPendingSteps();
+    if (!pending.length) return;
+    const ref = userDocRef(uid);
+    const left = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data = (snap.data() ?? {}) as any;
+      let quizzes: QuizResult[] = Array.isArray(data.quizResults) ? data.quizResults : [];
+      let profiles: ChildProfile[] = Array.isArray(data.childProfiles) ? data.childProfiles : [];
+      const waiting: PendingSteps[] = [];
+      let touched = false;
+      for (const p of pending) {
+        const inQuiz = !!p.quizAt && quizzes.some((r) => r?.completedAt === p.quizAt);
+        const inProfile = !!p.entryAt && profiles.some((c) => c?.history?.some((h) => h?.date === p.entryAt));
+        if (inQuiz) quizzes = quizzes.map((r) => (r?.completedAt === p.quizAt ? { ...r, ...p.steps } : r));
+        if (inProfile) {
+          profiles = profiles.map((c) => ({
+            ...c, history: (c.history ?? []).map((h) => (h?.date === p.entryAt ? { ...h, ...p.steps } : h)),
+          }));
+        }
+        touched = touched || inQuiz || inProfile;
+        const rest = { ...p, quizAt: inQuiz ? null : p.quizAt, entryAt: inProfile ? null : p.entryAt };
+        if (rest.quizAt || rest.entryAt) waiting.push(rest);
+      }
+      if (touched) {
+        tx.update(ref, {
+          ...(quizzes.length ? { quizResults: quizzes } : {}),
+          ...(profiles.length ? { childProfiles: profiles } : {}),
+        });
+      }
+      return waiting;
+    });
+    // Its result was deleted, or belongs to an account gone for good.
+    const limit = Date.now() - PENDING_DAYS * 86_400_000;
+    await writePendingSteps(left.filter((p) => Date.parse(p.quizAt ?? p.entryAt ?? '') > limit));
+  });
+}
+
+/** Account deletion: nothing left waiting on the phone. */
+export const clearPendingDeepening = (): Promise<void> =>
+  queued(() => AsyncStorage.removeItem(PENDING_STEPS)).catch(() => {});
 
 export async function saveBadge(uid: string, badge: Badge): Promise<void> {
   const data = await getUserData(uid);
@@ -769,6 +869,9 @@ export interface ChildProfileEntry {
   raters?: number;
   /** Optional open-ended note from the parent */
   note?: string;
+  /** Optional steps taken after the test (constants/deepen.ts) */
+  instincts?: string[];        // strongest first
+  triptych?: number[];         // [dominant, second, third]
 }
 
 export interface ChildProfile {
@@ -796,8 +899,8 @@ export async function saveChildProfiles(uid: string, profiles: ChildProfile[]): 
 
 // ═══════════════════════════════════════════════════════════════
 //  FAMILY — aggregate the user's own profile (latest self quiz) +
-//  saved child profiles. Powers the "Ma famille" home card and the
-//  Duo quick-fill shortcuts.
+//  saved child and adult profiles. Powers the "Ma famille" home card,
+//  the family map and the saved pairs of the Duo.
 // ═══════════════════════════════════════════════════════════════
 
 export interface FamilyMember {
@@ -811,6 +914,11 @@ export interface FamilyMember {
   lastDate: string | null;
   /** Child/adult: mode of the last quiz (child: 'enfant' since 4.1, before that its age band '5-8'|'9-12'|'13-17') */
   lastMode?: string | null;
+  /** Optional steps, if taken (constants/deepen.ts) */
+  instinct?: Instinct | null;
+  triptych?: number[] | null;
+  /** Scores of the last test, in points: a triptych step can start from them. */
+  scores?: Record<number, number> | null;
   /** Self only: the latest "second avis" (how someone close sees you). */
   secondOpinion?: { observerTop: number; agree: boolean; date: string; count: number } | null;
 }
@@ -821,8 +929,32 @@ export interface Family {
   adults: FamilyMember[];   // typed close persons (partner, friend…)
 }
 
+/** The latest optional steps of a person. Retaking the base test alone does
+ *  not lose them, but a triptych only holds for the type it starts from. */
+function latestSteps(
+  results: { instincts?: string[]; triptych?: number[] }[],
+  top: number | null,
+): { instinct: Instinct | null; triptych: number[] | null } {
+  let instinct: Instinct | null = null;
+  let triptych: number[] | null = null;
+  for (const r of results) {
+    instinct = readInstinct(r?.instincts) ?? instinct;
+    triptych = readTriptych(r?.triptych, top) ?? triptych;
+  }
+  return { instinct, triptych };
+}
+
+/** A combined view (two parents) holds shares of 100, a test about 12 points. */
+function inPoints(e: ChildProfileEntry | null): Record<number, number> | null {
+  if (!e?.scores) return null;
+  if (e.raters !== 2) return e.scores;
+  return Object.fromEntries(Object.entries(e.scores).map(([n, v]) => [n, Number(v) * 0.12]));
+}
+
 /** Load the user's own type (latest 'adulte' quiz) + saved profiles (children + adults). */
 export async function loadFamily(uid: string): Promise<Family> {
+  // Steps taken offline are added first, without holding the screen for long.
+  await Promise.race([flushDeepening(uid).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   const data = await getUserData(uid);
   const selfResults = (data?.quizResults ?? []).filter(r => r.mode === 'adulte');
   const lastSelf = selfResults.length ? selfResults[selfResults.length - 1] : null;
@@ -831,6 +963,8 @@ export async function loadFamily(uid: string): Promise<Family> {
     type: lastSelf.topType, wingType: lastSelf.wingType ?? null,
     testCount: selfResults.length, lastDate: lastSelf.completedAt ?? null,
     secondOpinion: null,
+    ...latestSteps(selfResults, lastSelf.topType),
+    scores: lastSelf.scores ?? null,
   } : null;
   const opinions: SecondOpinionEntry[] = Array.isArray(data?.secondOpinions) ? data!.secondOpinions! : [];
   if (self && opinions.length) {
@@ -849,6 +983,8 @@ export async function loadFamily(uid: string): Promise<Family> {
       type: last?.topType ?? null, wingType: last?.wingType ?? null,
       age: p.age, testCount: hist.length, lastDate: last?.date ?? null,
       lastMode: last?.mode ?? null,
+      ...latestSteps(hist, last?.topType ?? null),
+      scores: inPoints(last),
     };
   };
   const children = profiles.filter(p => p.kind !== 'adult').map(p => toMember(p, 'child'));

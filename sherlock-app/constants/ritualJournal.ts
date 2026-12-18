@@ -50,8 +50,8 @@ export type JournalSyncState = 'synced' | 'pending' | 'offline' | 'blocked';
 
 /** Today's key, YYYY-MM-DD in the phone's LOCAL time (the daily question
  *  also follows the local date, so both change at local midnight). */
-export function todayKey(): string {
-  return dateKey(new Date());
+export function todayKey(now: Date = new Date()): string {
+  return dateKey(now);
 }
 
 function dateKey(d: Date): string {
@@ -150,15 +150,16 @@ export async function loadJournal(uid: string): Promise<RitualEntry[]> {
   return withLock(async () => (await readCache(uid)).entries);
 }
 
-/** Save (or replace) today's answer. Returns the saved entry, or null if the
- *  answer is empty. Sent online in the background. */
+/** Save (or replace) the answer of a day, today by default. Returns the saved
+ *  entry, or null if the answer is empty. Sent online in the background. */
 export async function saveAnswer(uid: string, args: {
   question: string;
   answer: string;
   locale: 'fr' | 'en';
+  date?: string;
 }): Promise<RitualEntry | null> {
   const entry: RitualEntry = {
-    date: todayKey(),
+    date: args.date ?? todayKey(),
     ts: Date.now(),
     locale: args.locale,
     question: args.question,

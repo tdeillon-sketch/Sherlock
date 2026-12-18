@@ -44,11 +44,9 @@ export const colors = {
   // ── Teal (tab bar active) ──
   teal: '#50c8c8',
   tealMuted: 'rgba(80,180,180,0.45)',
-  tabInactive: '#6fb0b0',   // onglet inactif lisible (5.5:1 sur la barre)
   tealSoft: 'rgba(80,180,180,0.6)',
   tealFaint: 'rgba(80,180,180,0.35)',
   tealBorder: 'rgba(80,180,180,0.25)',
-  tealLine: 'rgba(80,180,180,0.2)',
 
   // ── Feedback ──
   error: '#e94560',

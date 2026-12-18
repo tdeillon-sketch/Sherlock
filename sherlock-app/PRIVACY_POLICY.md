@@ -1,6 +1,6 @@
 # Politique de confidentialité de 5herlock
 
-**Dernière mise à jour : 11 décembre 2026**
+**Dernière mise à jour : 16 décembre 2026**
 
 ---
 
@@ -28,7 +28,7 @@ Vous pouvez aussi utiliser l'Application **sans compte** : vos résultats sont a
 ### 2.2 Données créées au fil de votre usage
 
 Dans le cadre de l'utilisation de l'Application, nous enregistrons :
-- Les **résultats de vos tests** (quiz ennéagramme : profil dominant, scores détaillés, ailes détectées)
+- Les **résultats de vos tests** (quiz ennéagramme : profil dominant, scores détaillés, ailes détectées et, si vous faites les étapes en option, instinct et triptyque)
 - Les **profils de votre famille** que vous enregistrez, enfants et proches (prénom, âge optionnel pour un enfant, historique des quiz)
 - Le **regard d'un proche** (« second avis ») : le profil qu'un proche vous attribue en répondant au quiz sur vous, avec sa date
 - Vos **progrès de jeu** dans la section « Testez-vous » (XP, rang, fiches collectées)

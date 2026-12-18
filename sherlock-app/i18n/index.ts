@@ -78,7 +78,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     try { await AsyncStorage.setItem(STORAGE_KEY, l); } catch {}
   };
 
-  return createElement(LocaleContext.Provider, { value: { locale, setLocale, ready } }, children);
+  // Nothing is drawn before the language is known (one read on the phone):
+  // a French phone used to start in English for an instant.
+  return createElement(LocaleContext.Provider, { value: { locale, setLocale, ready } }, ready ? children : null);
 }
 
 export function useT() {
