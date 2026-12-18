@@ -90,7 +90,8 @@ export function fill(text: string, people: { name?: DuoPerson; a?: DuoPerson; b?
     const elided = !of && /\bque $/i.test(text.slice(0, at)) && deName(word).startsWith("d'");
     return (elided ? '\u0000' : '') + (p.common && startsSentence(text, at) ? capital(word) : word);
   });
-  return named.replace(/e \u0000/g, "'");
+  // French "à le 7" is "au 7".
+  return named.replace(/e \u0000/g, "'").replace(/(^|[\s(«“])([àÀ]) le (?=\d)/g, (_m, pre: string, a: string) => `${pre}${a === 'À' ? 'Au' : 'au'} `);
 }
 
 /** The name alone, as a label. */
@@ -126,6 +127,32 @@ export function adviceLines(rel: DuoRelation, a: DuoPerson, b: DuoPerson, locale
   const of = (p: DuoPerson) => ({ who: p, text: duoText(`${p === x ? 'adultLow' : 'adultHigh'}.${key}`, locale) });
   return [of(a), of(b)];
 }
+
+/** Why it gets stuck between these two: one line for the pair. */
+export function clashLine(rel: DuoRelation, a: DuoPerson, b: DuoPerson, locale: Locale): string {
+  if (rel === 'parentChild') return duoText(`pcClash.${a.type}-${b.type}`, locale);
+  if (rel === 'adults') return duoText(`adultClash.${low(a.type, b.type)}`, locale);
+  const [x, y] = a.type <= b.type ? [a, b] : [b, a];
+  return fill(duoText(`kidsClash.${low(a.type, b.type)}`, locale), { a: x, b: y });
+}
+
+/** Lines written for one type, as an adult or as a child: what calms them,
+ *  the first signs, the right moment to make up, what matters, what lifts. */
+export type TypeLine = 'calm' | 'sign' | 'ready' | 'matters' | 'feeds';
+export function typeLine(kind: TypeLine, child: boolean, p: DuoPerson, locale: Locale): string {
+  return duoText(`${kind}.${child ? 'child' : 'adult'}.${p.type}`, locale);
+}
+
+/** Is this side of the pair a child? The adult always comes first. */
+export const isChild = (rel: DuoRelation, side: 'a' | 'b') => rel === 'children' || (rel === 'parentChild' && side === 'b');
+
+/** What to avoid, under the way out of the loop: for an adult, or for the
+ *  parent of a child. */
+export const avoidLine = (rel: DuoRelation, p: DuoPerson, locale: Locale) =>
+  duoText(`${rel === 'parentChild' ? 'avoid.parent' : 'avoid.adult'}.${p.type}`, locale);
+
+/** The usual trap of the one who makes up first. */
+export const trapLine = (p: DuoPerson, locale: Locale) => duoText(`trap.${p.type}`, locale);
 
 export const SITUATIONS: Record<'parentChild' | 'adults', readonly string[]> = {
   parentChild: ['screens', 'homework', 'leave', 'bed'],

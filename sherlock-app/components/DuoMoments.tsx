@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
-//  DUO MOMENTS — what the Duo says in each of its three moments:
-//   - stuck: a sentence to say now, the loop between the two, the way out;
+//  DUO MOMENTS — what the Duo says in each of its three moments. Each one
+//  opens with an overview of the two people, then the details:
+//   - stuck: the first signs, the loop between the two, the way out, then
+//     words for a precise moment (closed until one is chosen);
 //   - repair: the message builds itself from what really happened;
 //   - closer: a gesture, the instincts, the three voices.
 //  The texts are chosen in utils/duo.ts.
@@ -18,8 +20,9 @@ import { useT } from '../i18n';
 import { hapticLight, hapticSelection } from '../utils/haptics';
 import { TypeDot } from './SheetParts';
 import {
-  CENTER_ORDER, FACTS, SITUATIONS, adviceLines, arrowLine, bridgeLine, fill, gestures, heardLine, label,
-  meetLine, moveLine, sayLine, type DuoPerson, type DuoRelation, type Fact,
+  CENTER_ORDER, FACTS, SITUATIONS, adviceLines, arrowLine, avoidLine, bridgeLine, clashLine, fill, gestures,
+  heardLine, isChild, label, meetLine, moveLine, sayLine, trapLine, typeLine,
+  type DuoPerson, type DuoRelation, type Fact,
 } from '../utils/duo';
 
 interface Pair { rel: DuoRelation; a: DuoPerson; b: DuoPerson }
@@ -71,6 +74,30 @@ function Spoken({ lines }: { lines: string[] }) {
   );
 }
 
+/** The overview that opens each moment: a few labelled lines in one card. */
+function Brief({ title, rows, children }: { title: string; rows: { label: string; text: string }[]; children?: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Title>{title}</Title>
+      <View style={styles.wayOut}>
+        {rows.filter((r) => r.text).map((r, i) => (
+          <View key={i} accessible style={i > 0 && styles.briefRow}>
+            <Text style={styles.bubbleWho}>{r.label}</Text>
+            <Text style={styles.wayOutText}>{r.text}</Text>
+          </View>
+        ))}
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** A label that says "vous" to the reader, and the name to anyone else. */
+function useNamed() {
+  const { t } = useT();
+  return (p: DuoPerson, you: string, them: string) => (p.reader ? t(you) : t(them, { name: p.name }));
+}
+
 /** VoiceOver does not notice a text that changes: read it out. */
 const say = (text: string) => AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
 
@@ -78,14 +105,18 @@ const say = (text: string) => AccessibilityInfo.announceForAccessibilityWithOpti
 
 export function DuoStuck({ rel, a, b }: Pair) {
   const { t, locale } = useT();
+  const named = useNamed();
   const [situation, setSituation] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
   const [inside, setInside] = useState(false);
 
-  const talk = rel === 'children' ? null : rel;
+  const kids = rel === 'children';
+  const talk = kids ? null : rel;
   const situations = talk ? SITUATIONS[talk] : [];
-  const now = situation && situations.includes(situation) ? situation : situations[0];
+  // Nothing is open at first: the overview comes before any situation.
+  const open = situation && situations.includes(situation) ? situation : null;
   const voice = b.order[turn % b.order.length];
+  const sides = [['a', a], ['b', b]] as const;
 
   // What each one does starts with their name: only what is heard is introduced.
   const loop = [
@@ -97,28 +128,29 @@ export function DuoStuck({ rel, a, b }: Pair) {
 
   return (
     <>
-      {talk && now && (
-        <View style={styles.section}>
-          <Title>{t('duo.sayTitle')}</Title>
-          <View style={styles.chips}>
-            {situations.map((s) => (
-              <Chip key={s} text={t(`duo.situation.${s}`)} on={s === now} onPress={() => {
-                setSituation(s); setTurn(0);
-                say(sayLine(talk, s, b.order[0], locale));
-              }} />
-            ))}
-          </View>
-          <Spoken lines={[sayLine(talk, now, voice, locale)]} />
-          {voice !== b.type && <Text style={styles.note}>{t('duo.sayVoice', { n: voice })}</Text>}
-          {b.order.length > 1 && <More text={t('duo.sayOther')} onPress={() => {
-            setTurn(turn + 1);
-            say(sayLine(talk, now, b.order[(turn + 1) % b.order.length], locale));
-          }} />}
-        </View>
-      )}
+      <Brief
+        title={t(kids ? 'duo.briefKids' : 'duo.brief')}
+        rows={[
+          { label: t('duo.briefStuck'), text: clashLine(rel, a, b, locale) },
+          ...sides.map(([side, p]) => ({
+            label: named(p, 'duo.calmYou', 'duo.calmThem'),
+            text: typeLine('calm', isChild(rel, side), p, locale),
+          })),
+        ]}
+      />
 
       <View style={styles.section}>
-        <Title>{t(rel === 'children' ? 'duo.loopTitleKids' : 'duo.loopTitle')}</Title>
+        <Title>{t('duo.signs')}</Title>
+        {sides.map(([side, p], i) => (
+          <View key={side} accessible style={i > 0 && styles.briefRow}>
+            <Text style={styles.bubbleWho}>{named(p, 'duo.signsYou', 'duo.signsThem')}</Text>
+            <Text style={styles.body}>{typeLine('sign', isChild(rel, side), p, locale)}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.section}>
+        <Title>{t(kids ? 'duo.loopTitleKids' : 'duo.loopTitle')}</Title>
         {loop.map((l, i) => {
           const person = l.right ? b : a;
           return (
@@ -158,19 +190,63 @@ export function DuoStuck({ rel, a, b }: Pair) {
       <View style={styles.section}>
         <View style={styles.wayOut}>
           <Text style={styles.wayOutTitle} accessibilityRole="header">
-            {t(rel === 'children' ? 'duo.cutKids' : 'duo.cut')}
+            {t(kids ? 'duo.cutKids' : 'duo.cut')}
           </Text>
-          {adviceLines(rel, a, b, locale).map((l, i) => (
-            <View key={i} style={i > 0 && { marginTop: spacing.md }}>
-              {l.who && <Text style={styles.bubbleWho}>{label(l.who)}</Text>}
-              <Text style={styles.wayOutText}>{l.text}</Text>
-            </View>
-          ))}
+          {adviceLines(rel, a, b, locale).map((l, i) => {
+            // The advice goes to an adult: the parent, or each of two adults.
+            const avoid = kids ? '' : avoidLine(rel, l.who ?? a, locale);
+            return (
+              <View key={i} accessible style={i > 0 && { marginTop: spacing.md }}>
+                {l.who && <Text style={styles.bubbleWho}>{label(l.who)}</Text>}
+                <Text style={styles.wayOutText}>{l.text}</Text>
+                {!!avoid && <Text style={styles.avoid}>{t('duo.avoid', { text: avoid })}</Text>}
+              </View>
+            );
+          })}
         </View>
         <Text style={styles.note}>
-          {t(rel === 'children' ? 'duo.safeKids' : rel === 'adults' ? 'duo.safeAdults' : 'duo.safeChild')}
+          {t(kids ? 'duo.safeKids' : rel === 'adults' ? 'duo.safeAdults' : 'duo.safeChild')}
         </Text>
       </View>
+
+      {talk && (
+        <View style={styles.section}>
+          <Title>{t('duo.sayTitle')}</Title>
+          {situations.map((s) => {
+            const on = s === open;
+            const name = t(`duo.situation.${s}`);
+            return (
+              <View key={s} style={[styles.situation, on && styles.situationOn]}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    setSituation(on ? null : s);
+                    setTurn(0);
+                    if (!on) say(sayLine(talk, s, b.order[0], locale));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: on }}
+                  accessibilityLabel={name}
+                  style={({ pressed }) => [styles.situationHead, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.situationText}>{name}</Text>
+                  <Text style={styles.situationMark} importantForAccessibility="no">{on ? '−' : '+'}</Text>
+                </Pressable>
+                {on && (
+                  <View style={styles.situationBody}>
+                    <Spoken lines={[sayLine(talk, s, voice, locale)]} />
+                    {voice !== b.type && <Text style={styles.note}>{t('duo.sayVoice', { n: voice })}</Text>}
+                    {b.order.length > 1 && <More text={t('duo.sayOther')} onPress={() => {
+                      setTurn(turn + 1);
+                      say(sayLine(talk, s, b.order[(turn + 1) % b.order.length], locale));
+                    }} />}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
     </>
   );
 }
@@ -179,11 +255,20 @@ export function DuoStuck({ rel, a, b }: Pair) {
 
 export function DuoRepair({ rel, a, b }: Pair) {
   const { t, locale } = useT();
+  const named = useNamed();
   const [fact, setFact] = useState<Fact | null>(null);
 
   // Two children: the parent has a word with each of them.
   if (rel === 'children') {
     return (
+      <>
+      <Brief
+        title={t('duo.repairBrief')}
+        rows={[a, b].flatMap((p) => [
+          { label: t('duo.readyFor', { name: p.name }), text: typeLine('ready', true, p, locale) },
+          { label: t('duo.matters', { name: p.name }), text: typeLine('matters', true, p, locale) },
+        ])}
+      />
       <View style={styles.section}>
         <Title>{t('duo.repairKids')}</Title>
         {[a, b].map((p, i) => (
@@ -194,6 +279,7 @@ export function DuoRepair({ rel, a, b }: Pair) {
         ))}
         <Text style={styles.note}>{t('duo.safeKids')}</Text>
       </View>
+      </>
     );
   }
 
@@ -201,8 +287,18 @@ export function DuoRepair({ rel, a, b }: Pair) {
   const shown = fact && facts.includes(fact) ? fact : null;
   const messageFor = (f: Fact) => [duoText(`fact.${f}`, locale), duoText(`felt.${b.type}`, locale), duoText(`back.${b.type}`, locale)];
   const message = shown ? messageFor(shown) : null;
+  const child = isChild(rel, 'b');
   return (
     <>
+      <Brief
+        title={t('duo.repairBrief')}
+        rows={[
+          { label: t('duo.readyFor', { name: b.name }), text: typeLine('ready', child, b, locale) },
+          { label: t('duo.matters', { name: b.name }), text: typeLine('matters', child, b, locale) },
+          { label: named(a, 'duo.trapYou', 'duo.trapThem'), text: trapLine(a, locale) },
+        ]}
+      />
+
       <View style={styles.section}>
         <Title>{t('duo.repairFirst')}</Title>
         <Text style={styles.body}>{duoText(`pause.${centerOf(a.type)}`, locale)}</Text>
@@ -254,6 +350,7 @@ export interface CloserActions {
 
 export function DuoCloser({ rel, a, b, turned, even, onInstinct, onVoice, askInstinct, askVoices }: Pair & CloserActions) {
   const { t, locale } = useT();
+  const named = useNamed();
   const [idea, setIdea] = useState(0);
   const [picking, setPicking] = useState<{ side: 'a' | 'b'; center: Center } | null>(null);
   const kids = rel === 'children';
@@ -283,17 +380,25 @@ export function DuoCloser({ rel, a, b, turned, even, onInstinct, onVoice, askIns
 
   return (
     <>
-      {ideas.length > 0 && (
-        <View style={styles.section}>
-          <Title>{t('duo.gestureTitle')}</Title>
-          <View style={styles.wayOut} accessible>
-            <Text style={styles.gesture}>{ideas[idea % ideas.length]}</Text>
+      <Brief
+        title={t('duo.closerBrief')}
+        rows={sides.map(([side, p]) => ({
+          label: named(p, 'duo.feedsYou', 'duo.feedsThem'),
+          text: typeLine('feeds', isChild(rel, side), p, locale),
+        }))}
+      >
+        {ideas.length > 0 && (
+          <View style={styles.briefRow}>
+            <View accessible>
+              <Text style={styles.bubbleWho}>{t('duo.startWith')}</Text>
+              <Text style={styles.gesture}>{ideas[idea % ideas.length]}</Text>
+            </View>
+            {ideas.length > 1 && (
+              <More text={t('duo.another')} onPress={() => { setIdea(idea + 1); say(ideas[(idea + 1) % ideas.length]); }} />
+            )}
           </View>
-          {ideas.length > 1 && (
-            <More text={t('duo.another')} onPress={() => { setIdea(idea + 1); say(ideas[(idea + 1) % ideas.length]); }} />
-          )}
-        </View>
-      )}
+        )}
+      </Brief>
 
       {/* ── The instincts ── */}
       <View style={styles.section}>
@@ -469,6 +574,18 @@ const styles = StyleSheet.create({
   gesture: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 27, color: colors.text },
 
   keep: { marginTop: spacing.md },
+
+  // ── Overview ──
+  briefRow: { marginTop: spacing.md },
+  avoid: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.textMuted, marginTop: spacing.xs },
+
+  // ── Words for a precise moment, closed until chosen ──
+  situation: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.sm },
+  situationOn: { borderColor: colors.accent },
+  situationHead: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, gap: spacing.sm },
+  situationText: { flex: 1, fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: colors.text },
+  situationMark: { fontFamily: fonts.sans, fontSize: 20, color: colors.accentText },
+  situationBody: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   keepText: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.textMuted, textDecorationLine: 'line-through' },
 
   // ── Instincts ──
