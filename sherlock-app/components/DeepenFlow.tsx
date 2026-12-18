@@ -7,12 +7,13 @@
 // ═══════════════════════════════════════════════════════════════
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Animated, View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { colors, fonts, spacing } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
 import { deepenPath, type DeepenAnswers, type DeepenGroup, type DeepenKind } from '../constants/deepen';
 import { useT } from '../i18n';
 import { hapticLight } from '../utils/haptics';
+import { focusOn, useFirstFocus } from '../utils/a11y';
 import TabScrollView from './TabScrollView';
 
 interface Props {
@@ -40,16 +41,17 @@ export default function DeepenFlow({ kind, band, groups, onDone, onCancel }: Pro
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const fade = useRef(new Animated.Value(1)).current;
-  const spoken = step?.question.q[locale];
+  // VoiceOver starts each question from its heading, not from where the
+  // last answer was.
+  const head = useFirstFocus<React.ComponentRef<typeof View>>();
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
-    if (spoken) AccessibilityInfo.announceForAccessibility(spoken);
-    // Only when the question changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) focusOn(head.current);
+    });
   }, [index]);
 
   if (!step) return null;
@@ -104,14 +106,16 @@ export default function DeepenFlow({ kind, band, groups, onDone, onCancel }: Pro
 
       <TabScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Animated.View style={{ opacity: fade }}>
-          <Text style={styles.kicker}>
-            {center ? `${t(`deepen.triptych.${center}`)} · ` : ''}
-            {t('deepen.questionN', { n: index + 1, total: path.length })}
-          </Text>
-          <Text style={styles.question} accessibilityRole="header">{question.q[locale]}</Text>
-          {(isExtra || index === 0) && (
-            <Text style={styles.hint}>{t(isExtra ? 'deepen.extraHint' : `deepen.hint.${about}`)}</Text>
-          )}
+          <View ref={head} accessible accessibilityRole="header">
+            <Text style={styles.kicker}>
+              {center ? `${t(`deepen.triptych.${center}`)} · ` : ''}
+              {t('deepen.questionN', { n: index + 1, total: path.length })}
+            </Text>
+            <Text style={styles.question}>{question.q[locale]}</Text>
+            {(isExtra || index === 0) && (
+              <Text style={styles.hint}>{t(isExtra ? 'deepen.extraHint' : `deepen.hint.${about}`)}</Text>
+            )}
+          </View>
 
           <View style={styles.answers} accessibilityRole="radiogroup">
             {keys.map((key) => {

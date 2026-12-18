@@ -18,6 +18,7 @@ import { trackScreen } from '../../constants/firebase';
 import { useT, type Locale } from '../../i18n';
 import JournalCard from '../../components/JournalCard';
 import { hapticSuccess, hapticError } from '../../utils/haptics';
+import { sayAfter, useFirstFocus } from '../../utils/a11y';
 import { withLevelGate } from '../../components/LockedFeature';
 import TabScrollView from '../../components/TabScrollView';
 import { FigureDisc } from '../../components/Figure';
@@ -117,14 +118,16 @@ function getFunFactLocalized(id: string, locale: Locale): string | undefined {
 
 const quoted = (text: string, locale: Locale) => (locale === 'fr' ? `« ${text} »` : `“${text}”`);
 
-function ScreenTop({ title, onBack, right }: { title: string; onBack: () => void; right?: string }) {
+/** `quiet`: the page has something better for VoiceOver to start with. */
+function ScreenTop({ title, onBack, right, quiet = false }: { title: string; onBack: () => void; right?: string; quiet?: boolean }) {
   const { t } = useT();
+  const head = useFirstFocus<React.ComponentRef<typeof Text>>(!quiet);
   return (
     <View style={styles.top}>
       <Pressable onPress={onBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')}>
         <Text style={styles.backText}>‹</Text>
       </Pressable>
-      <Text style={styles.topTitle} accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
+      <Text ref={head} style={styles.topTitle} accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
       <Text style={styles.topRight} maxFontSizeMultiplier={1.3}>{right}</Text>
     </View>
   );
@@ -225,6 +228,13 @@ function EnqueteScreen({ cas, playState, onRevealNext, onSubmit }: {
   const { indices, xpValues } = getCaseLocalized(cas, locale);
   const { revealedIndices: shown, answered } = playState;
   const worth = (n: number) => xpValues[Math.min(n, xpValues.length) - 1];
+  // The new clue comes above the button: said, or VoiceOver would never know.
+  const heard = useRef(shown);
+  useEffect(() => {
+    if (heard.current === shown) return;
+    heard.current = shown;
+    sayAfter(indices[shown - 1]);
+  }, [shown]);
 
   return (
     <View>
@@ -360,6 +370,7 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
   useEffect(() => {
     if (correct) hapticSuccess(); else hapticError();
   }, []);
+  const verdict = useFirstFocus<React.ComponentRef<typeof View>>();
   const c = getCaseLocalized(playState.currentCase, locale);
   const ficheId = 'ficheId' in c ? c.ficheId : undefined;
   const fiche = ficheId ? getFicheLocalized(ficheId, locale) : null;
@@ -369,7 +380,7 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
 
   return (
     <TabScrollView style={styles.fill} contentContainerStyle={styles.page}>
-      <ScreenTop title={t('dossiers.headerTraining')} onBack={onBack} />
+      <ScreenTop quiet title={t('dossiers.headerTraining')} onBack={onBack} />
 
       <View style={styles.result}>
         <View style={styles.resultDiscs}>
@@ -381,11 +392,13 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
             </View>
           ))}
         </View>
-        <Text style={styles.resultTitle} accessibilityRole="header">
-          {t(correct ? 'dossiers.revealCorrect' : 'dossiers.revealWrong')}
-        </Text>
-        <Text style={styles.resultType}>{types.map((type) => getTypeName(type, locale)).join(' · ')}</Text>
-        {xpEarned > 0 && <Text style={styles.resultXp}>+{xpEarned} XP</Text>}
+        <View ref={verdict} accessible accessibilityRole="header" style={styles.verdict}>
+          <Text style={styles.resultTitle}>
+            {t(correct ? 'dossiers.revealCorrect' : 'dossiers.revealWrong')}
+          </Text>
+          <Text style={styles.resultType}>{types.map((type) => getTypeName(type, locale)).join(' · ')}</Text>
+          {xpEarned > 0 && <Text style={styles.resultXp}>+{xpEarned} XP</Text>}
+        </View>
       </View>
 
       <Part title={t('dossiers.lessonLabel')} text={c.format === 'faux_amis' ? c.keyDiff : c.explanation} />
@@ -396,6 +409,7 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
         <Pressable
           onPress={() => onViewFiche(fiche.id)}
           accessibilityRole="button"
+          accessibilityLabel={`${t('dossiers.ficheUnlockLabel')}. ${fiche.name}`}
           style={({ pressed }) => [styles.found, pressed && styles.pressed]}
         >
           <Suspect name={fiche.name} type={fiche.type} size={52} />
@@ -423,7 +437,11 @@ function RevealScreen({ playState, onNext, onViewFiche, onBack, onQuit }: {
 function Suspect({ name, type, size }: { name?: string; type: number; size: number }) {
   const round = { width: size, height: size, borderRadius: size / 2 };
   return (
-    <View style={[styles.suspect, round, name ? { backgroundColor: typeColor(type), borderWidth: 0 } : null]}>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.suspect, round, name ? { backgroundColor: typeColor(type), borderWidth: 0 } : null]}
+    >
       <Text style={[styles.suspectText, { fontSize: size * 0.36 }, !name && styles.suspectUnknown]} allowFontScaling={false}>
         {name ? initials(name) : '?'}
       </Text>
@@ -475,7 +493,7 @@ function CollectionScreen({ unlockedFiches, onFiche, onBack }: {
                     style={({ pressed }) => [styles.suspectCell, pressed && styles.pressed]}
                   >
                     <Suspect name={name} type={type} size={54} />
-                    {!!name && <Text style={styles.suspectName} numberOfLines={2} maxFontSizeMultiplier={1.2}>{name}</Text>}
+                    {!!name && <Text style={styles.suspectName} numberOfLines={3} maxFontSizeMultiplier={1.2}>{name}</Text>}
                   </Pressable>
                 );
               })}
@@ -818,9 +836,10 @@ const styles = StyleSheet.create({
   resultDiscs: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl },
   resultThread: { position: 'absolute', left: 52, right: 52, height: 1, backgroundColor: colors.subtle25 },
   ripple: { position: 'absolute', borderWidth: 2 },
+  verdict: { alignSelf: 'stretch' },
   resultTitle: { fontFamily: fonts.serifItalic, fontSize: 30, lineHeight: 40, color: colors.white, textAlign: 'center', marginTop: spacing.lg },
   resultType: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 25, color: colors.textSoft, textAlign: 'center' },
-  resultXp: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.accentText, marginTop: 6 },
+  resultXp: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.accentText, textAlign: 'center', marginTop: 6 },
 
   found: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

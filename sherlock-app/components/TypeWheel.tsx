@@ -8,7 +8,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, Pressable, Animated, StyleSheet,
+  View, Text, Pressable, Animated, Platform, StyleSheet,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
 } from 'react-native';
 import { colors, fonts, spacing } from '../constants/theme';
@@ -118,7 +118,8 @@ export default function TypeWheel({ value, turn, onChange, onTouch, side, label 
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={{ text: `${t('result.type')} ${value}, ${shortTypeName(value, locale)}` }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      // iOS: an adjustable element swipes up and down without them, and would read their names aloud.
+      accessibilityActions={Platform.OS === 'ios' ? undefined : [{ name: 'increment' }, { name: 'decrement' }]}
       // The value changes at once (it is what gets read); the wheel follows.
       onAccessibilityAction={(e) => onChange(typeAt(value - 1 + (e.nativeEvent.actionName === 'increment' ? 1 : -1)))}
     >

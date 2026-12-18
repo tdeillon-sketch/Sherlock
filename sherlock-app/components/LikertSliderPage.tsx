@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, PanResponder } from 'react-native';
+import { View, Text, Platform, Pressable, StyleSheet, PanResponder } from 'react-native';
 import { colors, fonts, spacing } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
 import { findStmt } from '../constants/quiz_v3';
@@ -115,7 +115,8 @@ function SliderRow({
           accessibilityRole="adjustable"
           accessibilityLabel={label}
           accessibilityValue={{ min: MIN, max: MAX, now: value, text: String(value) }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          // iOS: an adjustable element swipes up and down without them, and would read their names aloud.
+          accessibilityActions={Platform.OS === 'ios' ? undefined : [{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName === 'increment') commit(valueRef.current + 1);
             if (e.nativeEvent.actionName === 'decrement') commit(valueRef.current - 1);

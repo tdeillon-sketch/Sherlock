@@ -170,7 +170,7 @@ export default function HomeScreen() {
         <View style={styles.step}>
           <Text style={styles.stepTitle} accessibilityRole="header">{step.title}</Text>
           <Text style={styles.stepBody}>{step.body}</Text>
-          <Pressable onPress={step.go} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}>
+          <Pressable onPress={step.go} accessibilityRole="button" accessibilityLabel={step.cta} style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}>
             <Text style={styles.ctaText}>{step.cta}  →</Text>
           </Pressable>
         </View>

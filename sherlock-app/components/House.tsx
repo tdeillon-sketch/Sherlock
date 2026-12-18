@@ -20,6 +20,7 @@ import type { Moment } from '../constants/windows';
 import { useT } from '../i18n';
 import Figure, { FigureDisc } from './Figure';
 import { hapticLight, hapticSelection } from '../utils/haptics';
+import { focusOn } from '../utils/a11y';
 
 const TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const ROWS = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
@@ -32,7 +33,8 @@ const ROOF = 58;
 /** Is "reduce motion" on? Asked once, before the first animation. */
 const reduceMotion = () => AccessibilityInfo.isReduceMotionEnabled().catch(() => false);
 
-function HouseWindow({ type, w, h, on, visited, names, delay, onPress }: {
+function HouseWindow({ spot, type, w, h, on, visited, names, delay, onPress }: {
+  spot: (view: React.ComponentRef<typeof View> | null) => void;
   type: number; w: number; h: number; on: boolean; visited: boolean; names: string[]; delay: number; onPress: () => void;
 }) {
   const { t, locale } = useT();
@@ -61,6 +63,7 @@ function HouseWindow({ type, w, h, on, visited, names, delay, onPress }: {
   const figure = h - 10;
   return (
     <Pressable
+      ref={spot}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[name, ...names].join(', ')}
@@ -112,9 +115,8 @@ export default function House({ moment, entered, onEnter, residents, onMore }: {
   // Another moment: everyone is back behind their window.
   useEffect(() => { leaving.current = true; setOpen(null); grow.setValue(0); }, [moment.id]);
 
-  const focusVoice = () => {
-    if (voice.current) AccessibilityInfo.sendAccessibilityEvent(voice.current, 'focus');
-  };
+  const focusVoice = () => focusOn(voice.current);
+  const windows = useRef<Record<number, React.ComponentRef<typeof View> | null>>({});
 
   const enter = (n: number) => {
     leaving.current = false;
@@ -136,10 +138,16 @@ export default function House({ moment, entered, onEnter, residents, onMore }: {
 
   const leave = () => {
     leaving.current = true;
+    const came = open;
     hapticSelection();
     reduceMotion().then((still) => {
       Animated.timing(grow, { toValue: 0, duration: still ? 0 : 260, easing: Easing.in(Easing.quad), useNativeDriver: true })
-        .start(({ finished }) => { if (finished) setOpen(null); });
+        .start(({ finished }) => { 
+          if (!finished) return;
+          setOpen(null);
+          // VoiceOver goes back to the window it came from, once the house is readable again.
+          requestAnimationFrame(() => { if (came != null) focusOn(windows.current[came]); });
+        });
     });
   };
 
@@ -185,7 +193,7 @@ export default function House({ moment, entered, onEnter, residents, onMore }: {
             <View key={r} style={styles.row} onLayout={(e) => { rowY.current[r] = e.nativeEvent.layout.y; }}>
               {row.map((n) => (
                 <HouseWindow
-                  key={n} type={n} w={w} h={h}
+                  key={n} spot={(v) => { windows.current[n] = v; }} type={n} w={w} h={h}
                   on={entered.includes(n) || !!residents[n]}
                   visited={entered.includes(n)}
                   names={residents[n] ?? []}
@@ -233,7 +241,7 @@ export default function House({ moment, entered, onEnter, residents, onMore }: {
                 <Text style={styles.openText}>{texts.open}</Text>
               </View>
               {onMore && (
-                <Pressable onPress={() => onMore(open)} accessibilityRole="link" style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
+                <Pressable onPress={() => onMore(open)} accessibilityRole="link" accessibilityLabel={t('home.windowMore')} style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
                   <Text style={styles.moreText}>{t('home.windowMore')}  →</Text>
                 </Pressable>
               )}

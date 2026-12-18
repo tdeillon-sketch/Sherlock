@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { colors, fonts, spacing } from '../constants/theme';
 import { typeColor } from '../constants/data';
 import { ROOMS } from '../constants/rooms';
+import { noArrow } from '../utils/a11y';
 import { FigureDisc } from './Figure';
 
 /** One of the nine: its figure on its colour. */
@@ -38,7 +39,7 @@ export function Pill({ label, onPress, line = false, disabled = false, style }: 
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={label.replace(/\s*→\s*$/, '')}
+      accessibilityLabel={noArrow(label)}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.pill, line && styles.pillLine, disabled && styles.off, pressed && styles.pressed, style]}
     >

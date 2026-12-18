@@ -11,6 +11,8 @@ import LikertSliderPage from './LikertSliderPage';
 import { useT } from '../i18n';
 
 interface Props {
+  /** Where VoiceOver starts on this page. */
+  head?: React.Ref<React.ComponentRef<typeof Text>>;
   stmtIds: string[];
   responses: Record<string, number>;
   ageBand: AgeBand;
@@ -20,13 +22,13 @@ interface Props {
 }
 
 export default function WingPage({
-  stmtIds, responses, ageBand, topType, wings, onChange,
+  head, stmtIds, responses, ageBand, topType, wings, onChange,
 }: Props) {
   const { t } = useT();
   return (
     <View style={styles.container}>
       <View style={styles.banner}>
-        <Text style={styles.bannerLabel}>{t('quiz.wingPhaseLabel')}</Text>
+        <Text ref={head} style={styles.bannerLabel}>{t('quiz.wingPhaseLabel')}</Text>
         <Text style={styles.bannerTitle}>
           {t('quiz.wingTitle', { topType })}
         </Text>

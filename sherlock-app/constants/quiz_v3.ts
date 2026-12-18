@@ -548,7 +548,7 @@ export const GRID_LABELS: Record<AgeBand, GridLabels> = {
   },
   'adulte': {
     subtitle: 'Placez le point là où vous vous reconnaissez le mieux',
-    subtitleEn: 'Place the point where you recognise yourself best',
+    subtitleEn: 'Place the point where you recognize yourself best',
     xTitle: 'Avec les autres, j\'ai tendance à…', xTitleEn: 'With other people, I tend to…',
     x: ['prendre les devants', 'm\'ajuster à ce qu\'on attend de moi', 'prendre du recul'],
     xEn: ['take the lead', 'adjust to what is expected of me', 'step back'],

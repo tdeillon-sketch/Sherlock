@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  useWindowDimensions, TextInput, Alert, Animated, AccessibilityInfo,
+  useWindowDimensions, TextInput, Alert, Animated,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, spacing, radius } from '../../constants/theme';
@@ -27,6 +27,7 @@ import { TYPES as TYPES_V3 } from '../../constants/quiz_v3';
 import type { QuizSubject, EnneaType } from '../../constants/quiz_v3';
 import { useT, getTypeText } from '../../i18n';
 import { hapticLight, hapticSuccess } from '../../utils/haptics';
+import { focusOn, noArrow, sayAfter } from '../../utils/a11y';
 import { consumeSecondOpinion, consumeProcheMode, consumeNewTest } from '../../constants/quizIntent';
 import { useLevel, isUnlocked, recordTypedPerson, type Level } from '../../constants/levels';
 import DetectiveRules from '../../components/DetectiveRules';
@@ -206,7 +207,8 @@ export default function QuizScreen() {
     if (opened) {
       setLevelUp({ n: opened, for: result });
       hapticSuccess();
-      AccessibilityInfo.announceForAccessibility(`${t('levels.openedTitle', { n: opened })}. ${levelBody(opened)}`);
+      // After the result, which is read first.
+      sayAfter(`${t('levels.openedTitle', { n: opened })}. ${levelBody(opened)}`);
     }
     if (!isAnonymousUser()) { setNudgeCount(null); return; }
     AsyncStorage.getItem('nudge:typed')
@@ -249,6 +251,7 @@ export default function QuizScreen() {
     requestAnimationFrame(() => {
       deepCardRef.current?.measureInWindow((_x, y) => {
         resultScrollRef.current?.scrollTo({ y: Math.max(0, y - RESULT_TOP), animated: false });
+        focusOn(deepCardRef.current);
       });
     });
   };
@@ -259,11 +262,11 @@ export default function QuizScreen() {
       ? scoreInstincts(groups, answers) : scoreTriptych(result.topType, groups, answers);
     setDeepState({ for: result, steps: { ...(deep ?? {}), ...added } });
     hapticSuccess();
-    AccessibilityInfo.announceForAccessibility(
+    sayAfter(
       added.instinctEven ? t('deepen.instinct.even')
         : added.triptychEven ? t('deepen.triptych.even')
-        : added.instincts ? `${t('deepen.instinct.kicker')} : ${instinctName(added.instincts[0], locale)}`
-          : `${t('deepen.triptych.kicker')} : ${(added.triptych ?? []).join(', ')}`,
+        : added.instincts ? `${t('deepen.instinct.kicker')}, ${instinctName(added.instincts[0], locale)}`
+          : `${t('deepen.triptych.kicker')}, ${(added.triptych ?? []).join(', ')}`,
     );
     const uid = auth.currentUser?.uid;
     const steps = stepsToSave(added);
@@ -282,6 +285,7 @@ export default function QuizScreen() {
     questionsScrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [pageIndex, phase]);
   const resultAnim = useRef(new Animated.Value(0)).current;
+  const resultTop = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (phase === 'questions') {
       Animated.timing(barAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
@@ -290,7 +294,9 @@ export default function QuizScreen() {
   useEffect(() => {
     if (phase === 'result') {
       resultAnim.setValue(0);
-      Animated.timing(resultAnim, { toValue: 1, duration: 450, useNativeDriver: true }).start();
+      Animated.timing(resultAnim, { toValue: 1, duration: 450, useNativeDriver: true }).start(({ finished }) => {
+        if (finished) focusOn(resultTop.current);
+      });
     }
   }, [phase, resultAnim]);
 
@@ -462,6 +468,7 @@ export default function QuizScreen() {
           <View style={styles.quizBackBtn} />
         </View>
         <TabScrollView
+          key={secondPageIndex}
           style={styles.scrollFlex}
           contentContainerStyle={styles.narrowScroll}
           showsVerticalScrollIndicator={false}
@@ -478,6 +485,7 @@ export default function QuizScreen() {
               <Pressable
                 onPress={() => { hapticLight(); advanceSecondPage(); }}
                 accessibilityRole="button"
+                accessibilityLabel={noArrow(last ? t('second.seeResult') : t('quiz.nextPage'))}
                 style={({ pressed }) => [styles.navBtn, styles.navBtnPrimary, pressed && { opacity: 0.85 }]}
               >
                 <Text style={styles.navBtnPrimaryText}>
@@ -653,6 +661,7 @@ export default function QuizScreen() {
             onPress={() => { hapticLight(); advancePage(); }}
             disabled={!canAdvance}
             accessibilityRole="button"
+            accessibilityLabel={noArrow(currentPage.kind === 'wing' ? t('quiz.seeProfile') : t('quiz.nextPage'))}
             accessibilityState={{ disabled: !canAdvance }}
             style={({ pressed }) => [
               styles.navBtn,
@@ -705,6 +714,7 @@ export default function QuizScreen() {
           </View>
         )}
 
+        <View ref={resultTop} collapsable={false}>
         <QuizResult
           result={adaptedResult}
           mode={legacyMode}
@@ -739,6 +749,7 @@ export default function QuizScreen() {
           />
           </View>
         </QuizResult>
+        </View>
 
         {/* Gentle reminder to create an account (anonymous users only) */}
         {nudgeCount != null && isAnonymousUser() && (

@@ -7,7 +7,7 @@
 //   - grid   → GridPage (2D compass)
 // ═══════════════════════════════════════════════════════════════
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors, fonts, spacing } from '../constants/theme';
 import type { AgeBand } from '../constants/quiz_v3';
@@ -17,6 +17,7 @@ import BudgetStepperPage from './BudgetStepperPage';
 import WingPage from './WingPage';
 import GridPage from './GridPage';
 import { useT } from '../i18n';
+import { focusOn } from '../utils/a11y';
 
 interface Props {
   page: Page;
@@ -34,6 +35,16 @@ export default function AdaptiveQuestion({
 }: Props) {
   const { t } = useT();
 
+  // Each page after the first is read from its top: the focus would stay on
+  // "Next page", and a second tap would skip the page unread.
+  const head = useRef<React.ComponentRef<typeof Text>>(null);
+  const opening = useRef(pageIndex === 0);
+  useEffect(() => {
+    if (opening.current) { opening.current = false; return; }
+    const id = setTimeout(() => focusOn(head.current), 100);
+    return () => clearTimeout(id);
+  }, [pageIndex]);
+
   if (page.kind === 'likert') {
     const n = pageIndex + 1;
     // The statements have no pronoun: the instructions say who they describe
@@ -43,7 +54,7 @@ export default function AdaptiveQuestion({
     const hint = t(`quiz.likertHint${who}`);
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n })} · {t('quiz.likertPhase')}</Text>
+        <Text ref={head} style={styles.phaseLabel}>{t('quiz.pageN', { n })} · {t('quiz.likertPhase')}</Text>
         <LikertSliderPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -59,7 +70,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'budget') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.budgetPhase')}</Text>
+        <Text ref={head} style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.budgetPhase')}</Text>
         <BudgetStepperPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -76,7 +87,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'final') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.finalPhase')}</Text>
+        <Text ref={head} style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quiz.finalPhase')}</Text>
         <BudgetStepperPage
           stmtIds={page.stmtIds}
           responses={page.responses}
@@ -94,7 +105,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'grid') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quizGrid.phase')}</Text>
+        <Text ref={head} style={styles.phaseLabel}>{t('quiz.pageN', { n: pageIndex + 1 })} · {t('quizGrid.phase')}</Text>
         <GridPage
           key={pageIndex}
           ageBand={ageBand}
@@ -111,6 +122,7 @@ export default function AdaptiveQuestion({
   if (page.kind === 'wing') {
     return (
       <WingPage
+        head={head}
         stmtIds={page.stmtIds}
         responses={page.responses}
         ageBand={ageBand}

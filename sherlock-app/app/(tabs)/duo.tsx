@@ -16,6 +16,7 @@ import {
   buildInstinctGroups, buildTriptychGroups, centerOf, scoreInstincts, scoreTriptych, stepsToSave,
   type DeepenAnswers, type DeepenGroup, type DeepenKind, type Deepening, type Instinct,
 } from '../../constants/deepen';
+import { instinctName } from '../../constants/instincts';
 import type { AgeBand, EnneaType } from '../../constants/quiz_v3';
 import { openNewTest } from '../../constants/quizIntent';
 import { consumeDuo } from '../../constants/duoIntent';
@@ -28,6 +29,7 @@ import DuoThread from '../../components/DuoThread';
 import { DuoCloser, DuoRepair, DuoStuck } from '../../components/DuoMoments';
 import TypeWheel, { WHEEL_ROW, WHEEL_HEIGHT } from '../../components/TypeWheel';
 import { hapticLight, hapticSelection, hapticSuccess } from '../../utils/haptics';
+import { sayAfter } from '../../utils/a11y';
 import {
   familyPairs, goodLine, orderOf, relationOf, voicesOf,
   type DuoMoment, type DuoPerson, type Voices,
@@ -173,6 +175,8 @@ function DuoScreen() {
       return m ? sideOf(m) : { ...s, member: null };
     };
     setLeft(fresh); setRight(fresh);
+    // Questions left open on a person who is gone, or on a type they no longer have.
+    setStep((s) => (s && !members.some((m) => m.id === s.member.id && (s.kind === 'instinct' || m.type === s.member.type)) ? null : s));
     if (onScreen.current && !onScreen.current.every((id) => members.some((m) => m.id === id))) {
       onScreen.current = null;
       touched.current = false;
@@ -267,7 +271,9 @@ function DuoScreen() {
     hapticSuccess();
     const nothing = added.instinctEven || added.triptychEven;
     setEven(nothing ? { id: member.id, kind } : null);
-    if (nothing) AccessibilityInfo.announceForAccessibility(t(`deepen.${kind}.even`));
+    sayAfter(nothing ? t(`deepen.${kind}.even`)
+      : added.instincts ? `${t('deepen.instinct.kicker')}, ${instinctName(added.instincts[0], locale)}`
+        : `${t('deepen.triptych.kicker')}, ${(added.triptych ?? []).join(', ')}`);
     if (added.instincts) mine((p) => ({ ...p, instinct: added.instincts![0] }));
     if (added.triptych) {
       const voices: Voices = Object.fromEntries(added.triptych.map((n) => [centerOf(n), n]));

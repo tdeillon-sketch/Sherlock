@@ -195,7 +195,7 @@ export default function GridPage({ ageBand, point, skipped, onChange, onSkip, on
       {/* Column labels (horizontal axis) */}
       <View style={[styles.colLabels, { marginLeft: labelCol + spacing.sm, width: size }]}>
         {xLabels.map((lab, i) => (
-          <Text key={i} style={styles.colLabel}>{lab}</Text>
+          <Text key={i} style={styles.colLabel} maxFontSizeMultiplier={1.15}>{lab}</Text>
         ))}
       </View>
       <Text style={[styles.axisTitle, styles.axisTitleX]}>{en ? L.xTitleEn : L.xTitle}</Text>
